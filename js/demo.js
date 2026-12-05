@@ -48,7 +48,10 @@ export function datosEjemplo() {
       contador:resumirContador(curva,new Set(),{desde,hasta}),
       detalle:dias.map((d) => [d.clave,d.produccion,d.consumo,d.importada,d.exportada]) };
   });
-  return { serie, curva, factura, meses };
+  const facturas = [{ comercializadora:"Octopus", desde:new Date(2026,10,1),hasta:new Date(2026,11,1),
+    importeEnergia:{P1:10.20,P2:7.20,P3:19.90},precio:{P1:.351,P2:.272,P3:.224},
+    importeExcedentes:-7.92,energiaNeta:29.38,totalAPagar:48.31 }];
+  return { serie, curva, factura, meses, facturas };
 }
 
 export function contextoEjemplo(c) {

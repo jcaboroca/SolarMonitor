@@ -281,3 +281,6 @@
 .solar-v2 .coste-acciones input { min-height:44px; max-width:100%; }
 .solar-v2 .coste-resumen { margin-block:1rem 1.25rem; }
 .solar-v2 .coste-hallazgo { color:var(--vertido); }
+
+.solar-v2 .coste-resumen h4 { margin: .67rem 0 .45rem; color:var(--vertido); font-size:1rem; }
+.solar-v2 .coste-pdf { border-block:1px solid var(--linea); padding:.48rem 0 .76rem; margin-block:.85rem; }

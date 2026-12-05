@@ -1,3 +1,4 @@
+import { importesFacturaPdf } from "./factura-real.js";
 import { iniciarCostes } from "./costes-vista.js";
 import { diasMadrid } from "./precios-historicos.js";
 import { MODO_DEMO, datosEjemplo } from "./demo.js";
@@ -572,6 +573,8 @@ function componerMes() {
           precioExcedentes: f?.precioExcedentes ?? null,
           importe: f?.totalAPagar ?? f?.total ?? null,
           importeEnergia: f?.importeEnergia ?? null,
+          importesPdf: f ? importesFacturaPdf(f) : null,
+          periodoEditado: Boolean(f?.periodoEditado),
           referencia: f?.referencia ?? null,
         }
       : (previo?.factura ?? {}),
@@ -597,6 +600,8 @@ function guardarSolo() {
       mes: clave, desde: new Date(f.desde).toISOString(), hasta: new Date(f.hasta).toISOString(),
       comercializadora: f.comercializadora, importe: f.totalAPagar ?? f.total,
       importeEnergia: f.importeEnergia ?? null,
+      importesPdf: importesFacturaPdf(f),
+      periodoEditado: Boolean(f.periodoEditado),
       lecturas: f.lecturas ?? null, precioEnergia: f.precio?.P1 ?? null,
       precioExcedentes: f.precioExcedentes ?? null, referencia: f.referencia ?? null,
       procedencia: f.procedencia ?? null,
@@ -1692,6 +1697,10 @@ $("fechasFactura").addEventListener("submit", (e) => {
   const leer = (dia) => new Date(...dia.split("-").map((n, i) => +n - (i === 1 ? 1 : 0)));
   const fin = leer(hasta);
   if (estado.factura.comercializadora === "Octopus") fin.setDate(fin.getDate() + 1);
+  const periodoAnterior = periodoFactura(estado.factura);
+  if (estado.factura.importeEnergia && (!periodoAnterior || +leer(desde) !== +new Date(estado.factura.desde) || +fin !== +new Date(estado.factura.hasta))) {
+    estado.factura.periodoEditado = true;
+  }
   Object.assign(estado.factura, { desde: leer(desde), hasta: fin, restaurada:false });
   estado.mesFactura = mesDeFactura(estado.factura);
   avisar("");
@@ -1717,7 +1726,11 @@ if (MODO_DEMO) {
 }
 costes = iniciarCostes({
   $,
-  contexto:()=>({ serie:estado.serie, datadis:curvasCotejo(), factura:estado.factura, festivos:estado.festivos, revision:revisionCostes }),
+  contexto:()=>({
+    serie:estado.serie, datadis:curvasCotejo(), factura:estado.factura,
+    facturasGuardadas:estado.demo ? estado.demo.facturas : leerHistorico().map(m=>m.factura).filter(Boolean),
+    festivos:estado.festivos, revision:revisionCostes,
+  }),
   cargarSerie:serieParaCostes,
   demo:MODO_DEMO,
   leerTarifa:leerTarifaCostes,
