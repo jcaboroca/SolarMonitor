@@ -71,14 +71,10 @@ test("el service worker guarda los SVG y el apple-touch-icon, anual.js y lectura
   }
 });
 
-test("Datos: dos ranuras numeradas 01 y 02 con el icono de entrada (§5.2)", () => {
-  for (const [id, n, titulo] of [["soltarDatos", "01", "Datos del datalogger"], ["soltarFactura", "02", "Factura de la luz"]]) {
-    const ranura = html.match(new RegExp(`<label class="soltar ranura" id="${id}">([\\s\\S]*?)</label>`))?.[1];
-    assert.ok(ranura, id);
-    assert.match(ranura, new RegExp(`<span class="num">${n}</span>`));
-    assert.ok(ranura.includes(titulo), titulo);
-    assert.match(ranura, /#i-datos/);
-  }
+test("el PDF tiene carga principal y el Excel queda en Fuentes", () => {
+  assert.match(html, /id="soltarFactura"[\s\S]*id="fotoFactura"[\s\S]*id="fuentesPlegado"[\s\S]*id="soltarDatos"/);
+  assert.match(html, /id="ficheroFactura" accept="\.pdf"/);
+  assert.match(html, /id="ficheroDatos" accept="\.xlsx"/);
 });
 
 test("¿Cuadra?: el acta de cotejo tiene la columna del desvío", () => {

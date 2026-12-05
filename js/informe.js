@@ -466,16 +466,8 @@ export function iniciarInforme({ $, pedirNube, hayNube, abrirPestana }) {
   navigator.serviceWorker?.addEventListener("message", (e) => {
     const fecha = e.data?.tipo === "abrir-informe" && FECHA.test(e.data.fecha || "") ? e.data.fecha : null;
     if (!fecha) return;
-    abrirPestana("informe");
     seleccionada = fecha;
-    cargar();
-  });
-  window.addEventListener("hashchange", () => {
-    const fecha = fechaDeHash(location.hash);
-    if (fecha) {
-      seleccionada = fecha;
-      cargar();
-    }
+    abrirPestana(`informe=${fecha}`);
   });
   mostrarTipo();
   return { cargar, mostrar: cargar };

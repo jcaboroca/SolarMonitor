@@ -35,7 +35,7 @@ function cargarApp(t) {
   const subidas = [];
   let alSincronizar;
   const contexto = vm.createContext({
-    ...datos, ...facturas, ...historico, Date, console,
+    ...datos, ...facturas, ...historico, Date, console, MODO_DEMO: false,
     setTimeout: (callback) => callback(),
     marcarNube: (mensaje) => { elemento("estadoNube").textContent = mensaje; },
     document: {
@@ -90,6 +90,21 @@ test("un PDF de otro mes tampoco crea una factura incorrecta si no habia una ant
   const app = cargarApp(t);
   app.ejecutar("guardarSolo()");
   assert.deepEqual(historico.leerHistorico()[0].factura, {});
+});
+
+test("un PDF de otro mes guarda el resumen en su propio mes", (t) => {
+  const app = cargarApp(t);
+  app.ejecutar("guardarSolo()");
+  assert.equal(historico.leerHistorico().find((m) => m.mes === "2026-10").factura.total, 143.01);
+});
+
+test("un PDF se puede archivar y cotejar sin abrir una serie SolarMAN", (t) => {
+  const app = cargarApp(t);
+  app.estado.serie = null;
+  app.estado.dias = [];
+  app.ejecutar("guardarSolo()");
+  assert.equal(historico.leerHistorico().find((m) => m.mes === "2026-10").factura.total, 143.01);
+  assert.equal(historico.leerSerie(), null);
 });
 
 test("guardar Solarman no vuelve a publicar una factura restaurada obsoleta", (t) => {

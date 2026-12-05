@@ -1,11 +1,17 @@
 // Los ficheros del programa se piden a la red primero para que una versión nueva
 // entre sin trucos; las librerías de vendor van desde memoria porque no cambian.
 
-const CACHE = "solar-monitor-v51";
+const CACHE = "solar-monitor-v54";
 const BASE = [
   "./",
   "./index.html",
   "./styles.css",
+  "./redesign.css",
+  "./js/cotejo-vista.js",
+  "./js/coste-energia.js",
+  "./js/costes-vista.js",
+  "./js/precios-historicos.js",
+  "./js/demo.js",
   "./manifest.webmanifest",
   "./js/app.js",
   "./js/flujos.js",
@@ -57,7 +63,7 @@ self.addEventListener("activate", (evento) => {
   evento.waitUntil(
     caches
       .keys()
-      .then((claves) => Promise.all(claves.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+      .then((claves) => Promise.all(claves.filter((c) => /^solar-monitor-v\d+$/.test(c) && c !== CACHE).map((c) => caches.delete(c))))
       .then(() => self.clients.claim())
   );
 });
