@@ -1,4 +1,4 @@
-import { facturaDelMes, importesFacturaPdf } from "./factura-real.js";
+import { baseFacturaCompleta, estimarFacturaCompleta, facturaDelMes, importesFacturaPdf } from "./factura-real.js";
 import { calcularCosteEnergia, inicioDiaMadrid } from "./coste-energia.js";
 import { claveDia } from "./datos.js";
 import { periodoFactura } from "./factura.js";
@@ -110,7 +110,27 @@ function flujosBateria(serie,desde,hasta) {
   }
   return salida;
 }
-function pintarResultado(salida,result,tipo,factura,flujos,doc) {
+function resumenFacturaCompleta(base, resultado) {
+  const estimada = estimarFacturaCompleta(base,resultado);
+  const origen = base ? (base.mismaFactura ? "Cargos e impuestos de la factura de este periodo."
+    : `Referencia: factura del ${base.desdeOrigen} al ${mueveFecha(base.hastaOrigen,-1)}. Cargos diarios ajustados de ${base.diasOrigen} a ${base.dias} días. Se mantienen los tipos de impuesto de ese PDF.`) : "";
+  const partidas = base ? [
+    ["Potencia",base.potencia],["Gestión",base.gestion],["Bono social",base.bonoSocial],["Alquiler de contador",base.alquiler],
+    ["Energía comprada sin impuestos",estimada.compra],["Compensación de excedentes",estimada.abono == null ? null : -estimada.abono],
+    ["Impuesto eléctrico",estimada.impuestoElectrico],["IVA",estimada.iva],
+  ].filter(([,n])=>Number.isFinite(n)) : [];
+  return `<section class="coste-pdf" aria-label="Estimación de la factura completa">
+    <h4>Factura completa estimada</h4>
+    ${estimada.motivo ? `<p class="muted">${estimada.motivo}</p>` : `<dl class="coste-kpis"><div>
+      <dt>Total estimado con impuestos</dt><dd>${aproximado(estimada.total)}</dd></div></dl>`}
+    ${origen ? `<p class="muted">${origen}</p>` : ""}
+    ${partidas.length ? `<details class="fold coste-detalle"><summary>Desglose de la factura estimada</summary>
+      <dl class="coste-kpis">${partidas.map(([k,n])=>`<div><dt>${k}</dt><dd>${euros(n)}</dd></div>`).join("")}</dl>
+      ${estimada.fuenteAbono ? `<p class="muted">Excedentes: ${estimada.fuenteAbono}. La compensación no supera el coste de la energía.</p>` : ""}</details>` : ""}
+    ${estimada.motivo ? "" : `<p class="muted">No aplica saldo de Solar Wallet ni ajustes comerciales. El precio de compra sigue siendo estimado.</p>`}
+  </section>`;
+}
+function pintarResultado(salida,result,tipo,factura,flujos,doc,base,tarifa) {
   const alcance = result.completo ? "" : " (parcial)";
   const kpis = [
     [`Energía estimada con impuestos${alcance}`,aproximado(result.costeConImpuestos)],
@@ -122,7 +142,7 @@ function pintarResultado(salida,result,tipo,factura,flujos,doc) {
   const pico = result.mayorGasto;
   const comparables = doc && result.fuente==="Datadis" && result.completo && result.precioCompleto && Number.isFinite(result.costeSinImpuestos);
   const desvio = comparables ? euros(result.costeSinImpuestos - doc.compra) : null;
-  salida.innerHTML = `<h4>${result.metodoPrecio==="indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada"}</h4><p class="muted">Solo energía comprada de la red. No incluye potencia, cuotas, alquiler ni compensación por excedentes. No es el total de la factura ni un precio oficial de Flexi.</p><dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
+  salida.innerHTML = `${tipo!=="Dia" ? resumenFacturaCompleta(base,{...result,precioExcedentesAplicado:tarifa.precioExcedentes}) : ""}<h4>${result.metodoPrecio==="indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada"}</h4><p class="muted">Solo energía comprada de la red. No incluye potencia, cuotas, alquiler ni compensación por excedentes. No es el total de la factura ni un precio oficial de Flexi.</p><dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
     ${comparables && tipo==="Mes" ? `<p class="coste-hallazgo">Antes de impuestos: ${aproximado(result.costeSinImpuestos)} estimados frente a ${euros(doc.compra)} facturados. Diferencia de la estimación: <strong>${desvio}</strong>.</p>` : ""}
     ${pico && tipo==="Dia" ? `<p class="coste-hallazgo">Mayor gasto: <strong>${horaLarga.format(new Date(pico.instante))}</strong> · ${kwh(pico.kwhComprados)} · ${aproximado(pico.costeConImpuestos)}.</p>` : ""}
     ${flujos.size && tipo!=="Factura" ? `<p class="muted">Batería según SolarMAN · ${[...flujos].map(([rol,{valor,parcial}])=>`${rol==="carga" ? "Carga" : "Descarga"}: ${kwh(valor)}${parcial ? " observados" : ""}`).join(" · ")}. Estos flujos no se vuelven a sumar al coste de red.</p>` : ""}
@@ -151,12 +171,14 @@ export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}
     const r = rangoCoste(tipo,valor(tipo),ctx.factura);
     const boton = $(`calcular${tipo}`);
     const salida = $(`costeSalida${tipo}`);
+    const facturas = [ctx.factura,...(ctx.facturasGuardadas || [])];
     const doc = tipo==="Factura" ? importesFacturaPdf(ctx.factura)
-      : tipo==="Mes" ? facturaDelMes([ctx.factura,...(ctx.facturasGuardadas || [])],valor(tipo)) : null;
+      : tipo==="Mes" ? facturaDelMes(facturas,valor(tipo)) : null;
+    const base = tipo!=="Dia" && r ? baseFacturaCompleta(facturas,r,doc) : null;
     if (tipo!=="Dia") pintarFacturado($(`costeFacturado${tipo}`),doc,demo);
     const tarifa = demo ? { suplemento:.05,peajes:{P1:.097,P2:.029,P3:.003},precioExcedentes:.04,indexada:true } : leerTarifa();
     // ID de factura no se comparte fuera del navegador; solo distingue cambios locales.
-    const firma = r ? JSON.stringify([+r.desde,+r.hasta,tarifa,ctx.revision,ctx.factura?.importeEnergia,doc]) : null;
+    const firma = r ? JSON.stringify([+r.desde,+r.hasta,tarifa,ctx.revision,ctx.factura?.importeEnergia,doc,base]) : null;
     if (!forzado && firma && firmas[tipo] === firma) return;
     firmas[tipo] = firma;
     const turno = ++tokens[tipo];
@@ -178,6 +200,7 @@ export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}
       if (turno !== tokens[tipo]) return;
       if (!resultado.fuente) {
         mostrarEstado(tipo,"Sin curva para este periodo. Carga SolarMAN o añade las lecturas del contador en Factura.");
+        if (tipo!=="Dia") { salida.innerHTML = resumenFacturaCompleta(base,resultado); salida.hidden = false; }
         return;
       }
       if (tarifa.indexada && resultado.kwhComprados > 0) {
@@ -195,7 +218,7 @@ export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}
       if (!resultado.completo && resultado.precioCompleto) partes.push("Importe parcial, sin extrapolar");
       const etiqueta = `${fechaLarga.format(r.desde)}${tipo==="Dia" ? "" : ` a ${fechaLarga.format(new Date(+r.hasta-1))}`}`;
       mostrarEstado(tipo,`${etiqueta} · ${partes.join(" · ")}.`);
-      pintarResultado(salida,resultado,tipo,ctx.factura,flujosBateria(args.serie,r.desde,r.hasta),doc);
+      pintarResultado(salida,resultado,tipo,ctx.factura,flujosBateria(args.serie,r.desde,r.hasta),doc,base,tarifa);
     } catch (error) {
       if (turno === tokens[tipo]) mostrarEstado(tipo,`No se pudo calcular. ${error.message}`);
     }

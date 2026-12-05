@@ -31,6 +31,9 @@ test("la vista mensual distingue factura, estimación con impuestos y base sin i
     const formato = new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"});
     const estimado = $("costeSalidaMes").innerHTML, facturado = $("costeFacturadoMes").innerHTML;
     assert.equal($("costeSalidaMes").hidden,false);
+    assert.match(estimado,/Total estimado con impuestos/);
+    assert.match(estimado,/Cargos e impuestos de la factura de este periodo/);
+    assert.match(estimado,/Compensación de excedentes/);
     assert.ok(estimado.includes(`<dt>Energía estimada con impuestos</dt><dd class="coste-cifra">≈ ${formato.format(coste.costeConImpuestos)}`));
     assert.ok(estimado.includes(`<dt>Energía estimada sin impuestos</dt><dd class="coste-cifra">≈ ${formato.format(coste.costeSinImpuestos)}`));
     assert.ok(facturado.includes(`<dt>Total facturado</dt><dd>${formato.format(facturas[0].totalAPagar)}`));
@@ -38,6 +41,9 @@ test("la vista mensual distingue factura, estimación con impuestos y base sin i
     eventos.get("costeFechaMes:change")();
     assert.equal($("costeFacturadoMes").hidden,true);
     assert.match($("costeSalidaMes").innerHTML,/Energía estimada con impuestos \(parcial\)/);
+    assert.match($("costeSalidaMes").innerHTML,/ajustados de 30 a 31 días/);
+    assert.match($("costeSalidaMes").innerHTML,/No se extrapola el consumo/);
+    assert.doesNotMatch($("costeSalidaMes").innerHTML,/Total estimado con impuestos/);
   } finally {
     if (docPrevio === undefined) delete globalThis.document;
     else globalThis.document = docPrevio;
