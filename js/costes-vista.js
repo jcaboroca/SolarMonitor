@@ -73,7 +73,7 @@ function detalleHTML(result,tipo,factura) {
       ${filas.map(({rotulo,calculado,facturaEuros,diferencia})=>`<tr><th scope="row">${rotulo}</th><td class="numero">${euros(calculado)}</td><td class="numero">${euros(facturaEuros)}</td><td class="numero">${euros(diferencia)}</td></tr>`).join("")}</tbody></table>
       ${Number.isFinite(totalComparado) ? `<p>Estimación menos factura: <strong>${euros(totalComparado)}</strong> en energía antes de impuestos. Una diferencia no prueba un error: el modelo Flexi es orientativo.</p>` : ""}</details>` : ""}
     ${diario ? `<details class="fold coste-detalle"><summary>${tipo==="Dia" ? "Ver por hora" : "Ver por día"}</summary><table>
-    <thead><tr><th scope="col">${tipo==="Dia" ? "Hora" : "Día"}</th><th scope="col" class="numero">Comprado</th><th scope="col" class="numero">Coste estimado</th></tr></thead>
+    <thead><tr><th scope="col">${tipo==="Dia" ? "Hora" : "Día"}</th><th scope="col" class="numero">Comprado</th><th scope="col" class="numero">Estimado con impuestos</th></tr></thead>
     <tbody>${diario}</tbody></table></details>` : ""}
     <details class="fold coste-detalle"><summary>Cómo se calcula</summary>
     <p>Solo energía que cruzó el contador hacia casa, incluida la compra para cargar la batería. Al descargarla no se vuelve a cobrar.</p>
@@ -84,8 +84,8 @@ function detalleHTML(result,tipo,factura) {
 
 function pintarFacturado(contenedor,doc,demo) {
   if (!doc) { contenedor.hidden = true; contenedor.replaceChildren(); return; }
-  const pares = [["Compra antes de impuestos",doc.compra],["Excedentes en la factura",doc.abono],
-    ["Energía neta en la factura",doc.neta],["Total a pagar",doc.total]].filter(([,n])=>Number.isFinite(n));
+  const pares = [["Total facturado",doc.total],["Compra antes de impuestos",doc.compra],
+    ["Excedentes en la factura",doc.abono],["Energía neta en la factura",doc.neta]].filter(([,n])=>Number.isFinite(n));
   const tramos = TRAMOS.filter(([p])=>Number.isFinite(doc.preciosTramo[p]));
   contenedor.innerHTML = `<h4>${demo ? "Facturado en el PDF de ejemplo" : "Facturado según el PDF de Octopus"}</h4>
     <dl class="coste-kpis">${pares.map(([clave,n])=>`<div><dt>${clave}</dt><dd>${euros(n)}</dd></div>`).join("")}</dl>
@@ -111,9 +111,10 @@ function flujosBateria(serie,desde,hasta) {
   return salida;
 }
 function pintarResultado(salida,result,tipo,factura,flujos,doc) {
-  const tituloCoste = result.completo ? "Coste estimado" : "Coste estimado observado";
+  const alcance = result.completo ? "" : " (parcial)";
   const kpis = [
-    [tituloCoste,aproximado(result.costeConImpuestos)],
+    [`Energía estimada con impuestos${alcance}`,aproximado(result.costeConImpuestos)],
+    ...(tipo !== "Dia" ? [[`Energía estimada sin impuestos${alcance}`,aproximado(result.costeSinImpuestos)]] : []),
     ["Comprado a la red",kwh(result.kwhComprados)],
     ["Vertido a la red",kwh(result.kwhVertidos)],
     ["Abono bruto de excedentes",aproximado(result.abonoExcedentes)],
@@ -121,7 +122,7 @@ function pintarResultado(salida,result,tipo,factura,flujos,doc) {
   const pico = result.mayorGasto;
   const comparables = doc && result.fuente==="Datadis" && result.completo && result.precioCompleto && Number.isFinite(result.costeSinImpuestos);
   const desvio = comparables ? euros(result.costeSinImpuestos - doc.compra) : null;
-  salida.innerHTML = `<h4>${result.metodoPrecio==="indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada"}</h4><p class="muted">Solo energía comprada; no es el total de la factura ni un precio oficial de Flexi.</p><dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
+  salida.innerHTML = `<h4>${result.metodoPrecio==="indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada"}</h4><p class="muted">Solo energía comprada de la red. No incluye potencia, cuotas, alquiler ni compensación por excedentes. No es el total de la factura ni un precio oficial de Flexi.</p><dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
     ${comparables && tipo==="Mes" ? `<p class="coste-hallazgo">Antes de impuestos: ${aproximado(result.costeSinImpuestos)} estimados frente a ${euros(doc.compra)} facturados. Diferencia de la estimación: <strong>${desvio}</strong>.</p>` : ""}
     ${pico && tipo==="Dia" ? `<p class="coste-hallazgo">Mayor gasto: <strong>${horaLarga.format(new Date(pico.instante))}</strong> · ${kwh(pico.kwhComprados)} · ${aproximado(pico.costeConImpuestos)}.</p>` : ""}
     ${flujos.size && tipo!=="Factura" ? `<p class="muted">Batería según SolarMAN · ${[...flujos].map(([rol,{valor,parcial}])=>`${rol==="carga" ? "Carga" : "Descarga"}: ${kwh(valor)}${parcial ? " observados" : ""}`).join(" · ")}. Estos flujos no se vuelven a sumar al coste de red.</p>` : ""}
