@@ -1,3 +1,4 @@
+import { importesFacturaPdf } from "../js/factura-real.js";
 process.env.TZ = "Europe/Madrid";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -35,7 +36,7 @@ function cargarApp(t) {
   const subidas = [];
   let alSincronizar;
   const contexto = vm.createContext({
-    ...datos, ...facturas, ...historico, Date, console, MODO_DEMO: false,
+    ...datos, ...facturas, ...historico, importesFacturaPdf, Date, console, MODO_DEMO: false,
     setTimeout: (callback) => callback(),
     marcarNube: (mensaje) => { elemento("estadoNube").textContent = mensaje; },
     document: {

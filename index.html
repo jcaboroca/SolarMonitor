@@ -246,6 +246,7 @@
   <header class="coste-cabecera"><div><p class="eyebrow">MISMAS FECHAS, MISMOS CONCEPTOS</p><h3 id="costeTituloFactura">Coste frente a la factura</h3></div>
   <div class="coste-acciones"><button id="calcularFactura" type="button" class="btn">Calcular coste</button></div></header>
   <p id="costeEstadoFactura" class="coste-estado" role="status">Aún no calculado.</p>
+  <div id="costeFacturadoFactura" class="coste-pdf" hidden></div>
   <div id="costeSalidaFactura" hidden></div></section>
 <details class="fold" id="detalleFactura"><summary>Ver cálculos y mediciones</summary><section class="bloque" id="revision" hidden>
       <h2 class="seccion contada">Las cuentas de la factura <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span></h2>
@@ -488,6 +489,7 @@
   <header class="coste-cabecera"><div><p class="eyebrow">EUROS Y ENERGÍA</p><h3 id="costeTituloMes">Coste del mes</h3></div>
   <div class="coste-acciones"><label>Mes <input id="costeFechaMes" type="month" required></label><button id="calcularMes" type="button" class="btn">Calcular coste</button></div></header>
   <p id="costeEstadoMes" class="coste-estado" role="status">Aún no calculado.</p>
+  <div id="costeFacturadoMes" class="coste-pdf" hidden></div>
   <div id="costeSalidaMes" hidden></div></section>
 
     <p class="vacio">Todavía no hay meses guardados.<b>Datos</b> y pulsa «Guardar este mes».</p>
