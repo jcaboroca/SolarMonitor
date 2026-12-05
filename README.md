@@ -1,36 +1,20 @@
 # Solar Monitor
 
-Web estática para cotejar los datos que exporta el datalogger de la instalación
-fotovoltaica con lo que aparece en la factura de la luz, y ver el detalle en
-gráficas.
-
-**Todo se procesa en el navegador.** Ni el `.xlsx` ni el PDF se suben a ningún
-servidor: no hay backend, no hay credenciales y funciona sin conexión una vez
-cargada.
+Web para decidir cuándo consumir, entender el histórico solar y comprobar la factura. La web se abre con **Hoy**, **Consumo** y **Factura**. El modo de ejemplo utiliza datos ficticios; no inicia conexiones con la instalación ni guarda esos datos en el historial.
 
 ## Cómo se usa
 
-1. Exporta desde SolarMAN los datos del mes (`.xlsx`, una fila cada 5 minutos).
-2. Suéltalo en la ranura «01 · Datos del datalogger» de la pestaña *Datos*. Las columnas se detectan solas; si alguna se
-   identifica mal, se cambia en la tabla «Columnas detectadas».
-3. Suelta el PDF de la factura del mismo mes en la ranura «02 · Factura de la luz». Los kWh que se
-   consigan leer rellenan la tabla de comparación; lo demás se escribe a mano.
-4. Se comparan los kWh comprados a la red por periodo (P1/P2/P3 de la 2.0TD) y
-   los excedentes vertidos.
+- **Hoy:** elige un electrodoméstico. La recomendación usa todo el ciclo; el coste es orientativo. Abre «Previsión solar y próximas 24 horas» para consultar los detalles y «Informe diario» para leer informes.
+- **Consumo:** elige Día o Mes. El consumo de la casa y la compra a la red son cantidades distintas, entre otras cosas porque se puede comprar energía para cargar la batería. Importa un Excel de SolarMAN para ver las curvas.
+- **Factura:** carga el PDF o introduce sus cifras y fechas. Datadis permite cotejar los kWh de las fechas exactas, también si cruzan meses. SolarMAN se contrasta por separado solo cuando cubre el periodo. Los kWh ausentes, sin cobertura o estimados quedan sin verificar.
+- **Ajustes:** instalación, tarifa, conexión SolarMAN, sincronización e informe. Datadis conserva su entrada desde las fuentes de Factura.
 
-Si el PDF y el datalogger son de meses distintos, se avisa y no se compara ni
-se sobrescribe la factura del mes abierto. Carga los datos del mes del PDF para
-guardarlo. Los valores introducidos a mano quedan ligados a su mes y no se
-arrastran al cambiar de fichero.
+### Cálculo de energía en euros
+El coste interactivo de Día, Mes y Factura prefiere las lecturas reales de Datadis. Si no hay curva de Datadis en el periodo, se recurre a SolarMAN si está disponible. No se combinan fuentes para ocultar huecos. Una lectura de batería no es una compra: se factura la entrada de la red, también cuando se usa para cargarla, sin volver a añadir la descarga.
 
-Los festivos nacionales fijos y el 6 de enero se aplican automáticamente como
-valle según la 2.0TD. «Festivos adicionales de tu tarifa» permite excepciones
-en formato `dd/mm/aaaa`; los festivos locales no son valle por defecto.
+El navegador pide a REE solamente fechas y valora la compra de cada hora. La cobertura se mide en hora peninsular, incluidos los cambios de hora. Si faltan lecturas se muestra un subtotal observado; si falta un precio para una compra observada, no se presenta un total monetario. El abono bruto de excedentes es opcional, separado y no aplica topes ni Solar Wallet. Contra el PDF se contrasta energía antes de impuestos por tramo, no la factura completa; el modelo Flexi es configurable pero no un precio contractual. Ajustes de Hoy, Consumo y Factura comparten la tarifa local; el informe automático conserva su configuración explícita de vigencia.
 
-El veredicto compara la factura con **Datadis del mismo intervalo**, solo si
-están todas las horas y son reales. Una factura parcial se compara únicamente
-con sus fechas (la fecha final de Octopus es exclusiva). «Calculada» en una
-lectura impresa no equivale a consumo horario estimado.
+El XLSX y el PDF se procesan en el navegador. El Worker es opcional: lo usa la sincronización, el informe y la conexión SolarMAN cuando se configuran. Una actualización desde la misma URL de GitHub Pages conserva el histórico y los ajustes de conexión del mismo navegador. No borres los datos de la web ni copies claves para actualizar.
 
 ## Detalles
 

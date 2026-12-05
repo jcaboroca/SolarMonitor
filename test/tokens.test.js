@@ -7,7 +7,7 @@ const leer = (ruta) => readFileSync(new URL(ruta, raiz), "utf8");
 
 // Paleta aprobada (§1.1 y §1.2 de la especificación).
 const PALETA = {
-  "--fondo": "#14110E",
+  "--fondo": "#101719", "--fondo-icono": "#14110E",
   "--pozo": "#0F0D0B",
   "--superficie": "#1C1814",
   "--superficie-2": "#26211B",

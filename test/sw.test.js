@@ -106,12 +106,13 @@ test("install guarda todo BASE con cache: reload y luego llama a skipWaiting", a
   assert.ok(sw.registro.findIndex((r) => r[0] === "skipWaiting") > sw.registro.indexOf(addAll));
 });
 
-test("activate borra las cachés viejas, conserva la actual y reclama los clientes", async () => {
+test("activate solo borra las cachés viejas de Solar Monitor y reclama los clientes", async () => {
   const sw = cargarSw();
   await sw.almacen("solar-monitor-v1").put(pedir("./"), new Response("viejo"));
   await sw.almacen(sw.CACHE).put(pedir("./"), new Response("nuevo"));
+  await sw.almacen("otro-proyecto-de-github-pages").put(pedir("./"), new Response("no borrar"));
   await disparar(sw.manejadores.activate, {});
-  assert.deepEqual([...sw.almacenes.keys()], [sw.CACHE]);
+  assert.deepEqual([...sw.almacenes.keys()], [sw.CACHE,"otro-proyecto-de-github-pages"]);
   assert.ok(sw.registro.some((r) => r[0] === "claim"));
 });
 

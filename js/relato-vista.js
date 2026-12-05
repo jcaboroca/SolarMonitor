@@ -31,9 +31,9 @@ const vista = {
 
 function leerVista() {
   try {
-    return localStorage.getItem(CLAVE_VISTA) === "compacta" ? "compacta" : "relato";
+    return localStorage.getItem(CLAVE_VISTA) === "relato" ? "relato" : "compacta";
   } catch {
-    return "relato";
+    return "compacta";
   }
 }
 function guardarVista(valor) {

@@ -34,12 +34,10 @@ test("el arco usa el viewBox ampliado del anillo horario (E4) y se describe con 
   assert.match(leer("js/arco.js"), /CAJA = \{ x: 0, y: -22, ancho: 400, alto: 242 \}/);
 });
 
-test("las pestañas conservan ids y paneles, y van numeradas 01–05 (E10)", () => {
-  const pestanas = ["ahora", "datos", "cuadra", "meses", "dia"];
-  pestanas.forEach((n, i) => {
-    assert.ok(idsHtml.has(`pestana-${n}`) && idsHtml.has(`panel-${n}`), n);
-    assert.match(html, new RegExp(`id="pestana-${n}"[^>]*>\\s*<span class="num" aria-hidden="true">0${i + 1}</span>`));
-  });
+test("la navegación principal solo tiene Hoy, Consumo y Factura", () => {
+  const pestañas = [...html.matchAll(/role="tab" id="pestana-([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(pestañas, ["ahora", "consumo", "cuadra"]);
+  for (const n of [...pestañas, "datos", "meses", "dia", "informe"]) assert.ok(idsHtml.has(`panel-${n}`), n);
   assert.match(html, /role="tablist"/);
 });
 

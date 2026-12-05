@@ -1,3 +1,7 @@
+import { iniciarCostes } from "./costes-vista.js";
+import { diasMadrid } from "./precios-historicos.js";
+import { MODO_DEMO, datosEjemplo } from "./demo.js";
+import { resumenCotejo } from "./cotejo-vista.js";
 import { leerXlsx } from "./xlsx.js";
 import {
   ROLES, detectarRoles, unidadDeCabecera, construirSerie, energiaKwh,
@@ -10,7 +14,7 @@ import { barrasApiladas, barrasAgrupadas, mapaCalor, COLORES } from "./graficas.
 import { leerHistorico, guardarMes, borrarMes, importarHistorico, exportarTodo, analizarHistorico, mesDominante, mesDeFactura, nombreMes, leerCurvas, guardarCurva, leerSerie, guardarSerie } from "./historico.js";
 import { hayNube, urlNube, claveMaestra, configurarNube, bajarDeNube, subirANube, sincronizarPronto, pedirNube } from "./nube.js";
 import * as datadis from "./datadis.js";
-import { iniciarAhora, pintarAhora } from "./ahora.js";
+import { iniciarAhora, pintarAhora, leerTarifaCostes } from "./ahora.js";
 import { iniciarInforme } from "./informe.js";
 import { htmlIcono, htmlFuente } from "./iconos.js";
 import { pintarRelato } from "./relato-vista.js";
@@ -18,7 +22,15 @@ import { htmlRegla, htmlCifra } from "./lectura.js";
 import { modeloAnual, pintarAnual, resaltarMes, htmlLecturaAnual, htmlLeyendaAnual } from "./anual.js";
 
 const $ = (id) => document.getElementById(id);
-const estado = { cabeceras: [], filas: [], roles: [], unidades: [], serie: null, dias: [], factura: null, mesFactura: null, mesComparacion: null };
+const estado = { demo: MODO_DEMO ? datosEjemplo() : null, cabeceras: [], filas: [], roles: [], unidades: [], serie: null, dias: [], factura: null, mesFactura: null, mesComparacion: null };
+let revisionCostes = 0;
+let costes = null;
+const refrescarCostes = ({ datos = false, fecha = null, mes = null } = {}) => {
+  if (datos) revisionCostes++;
+  if (fecha) costes?.ponerDia(fecha,true);
+  if (mes) costes?.ponerMes(mes);
+  costes?.refrescar();
+};
 
 const numero = (valor, decimales = 1) =>
   Number.isFinite(valor) ? valor.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) : "—";
@@ -98,6 +110,7 @@ async function cargarFactura(fichero) {
     estado.factura.texto = texto;
     estado.mesFactura = mesDeFactura(estado.factura) || mesDominante(estado.dias.map((d) => d.fecha));
     marca.textContent = `${fichero.name} · datos extraídos`;
+    $("fechasFactura").hidden = Boolean(periodoFactura(estado.factura));
     pintarComparacion(true);
     pintarRevision();
     guardarSolo();
@@ -107,6 +120,8 @@ async function cargarFactura(fichero) {
     marca.textContent = error.message;
     estado.factura = estado.factura || { consumo: {}, precio: {}, texto: "" };
     estado.mesFactura ??= mesDominante(estado.dias.map((d) => d.fecha));
+    $("detalleFactura").open = true;
+    $("fechasFactura").hidden = false;
     pintarComparacion();
   }
 }
@@ -196,6 +211,9 @@ function refrescarConSerie() {
   pintarFichas();
   pintarComparacion();
   prepararGraficas();
+  const fecha = estado.dias.at(-1)?.clave;
+  if (fecha) costes?.ponerDia(fecha);
+  refrescarCostes({datos:true});
 }
 
 function actualizarFacturaGuardada(mes) {
@@ -271,30 +289,23 @@ function valorFactura(clave) {
 
 // Al leer un PDF nuevo mandan sus cifras; si no, se respeta lo escrito a mano.
 function pintarComparacion(refrescarFactura = false) {
-  if (!estado.serie) return;
   const mesSolarman = mesDominante(estado.dias.map((d) => d.fecha));
-  actualizarFacturaGuardada(mesSolarman);
-  const { registros, unidadesRol } = estado.serie;
-  const reparto = repartoPorPeriodo(registros, "importada", unidadesRol.importada, estado.festivos);
-  const medido = {
-    P1: reparto.P1,
-    P2: reparto.P2,
-    P3: reparto.P3,
-    total: reparto.P1 + reparto.P2 + reparto.P3,
-    excedentes: energiaKwh(registros, "exportada", unidadesRol.exportada),
-  };
-  estado.medido = medido;
-
+  if (!estado.demo) {
+    if (estado.factura?.restaurada) actualizarFacturaGuardada(estado.mesFactura ?? mesSolarman);
+    else if (!estado.factura && mesSolarman) actualizarFacturaGuardada(mesSolarman);
+  }
   const leido = estado.factura;
-  estado.cotejo = cotejarFactura(leido, estado.serie, [...leerCurvas().values()].flat(), estado.festivos);
-  const comparable = estado.cotejo.solarman || medido;
-  if (leido) estado.mesFactura ??= mesDeFactura(leido) || mesSolarman;
-  const mesFactura = mesDeFactura(leido) || estado.mesFactura;
-  const distintos = Boolean(leido && mesFactura !== mesSolarman);
-  const anteriores = !refrescarFactura && estado.mesComparacion === mesSolarman
-    ? Object.fromEntries(CONCEPTOS.map((c) => [c.clave, valorFactura(c.clave)]))
-    : {};
+  const conservar = !refrescarFactura && estado.facturaEnTabla === leido;
+  const anteriores = conservar ? Object.fromEntries(CONCEPTOS.map((c) => [c.clave, valorFactura(c.clave)])) : {};
+  estado.facturaEnTabla = leido;
   estado.mesComparacion = mesSolarman;
+  if (!leido && !estado.serie) {
+    pintarDesvios();
+    return;
+  }
+  estado.festivos = leerFestivos();
+  const previo = cotejarFactura(leido, estado.serie, curvasCotejo(), estado.festivos);
+  const comparable = previo.periodoConocido && previo.coberturaSolarman?.completa ? previo.solarman : null;
   const deLaFactura = {
     P1: leido?.consumo?.P1 ?? null,
     P2: leido?.consumo?.P2 ?? null,
@@ -307,14 +318,14 @@ function pintarComparacion(refrescarFactura = false) {
   cuerpo.textContent = "";
   for (const concepto of CONCEPTOS) {
     const anterior = anteriores[concepto.clave];
-    const valor = anterior ?? deLaFactura[concepto.clave];
+    const valor = conservar && Object.hasOwn(anteriores, concepto.clave) ? anterior : deLaFactura[concepto.clave];
     const fila = document.createElement("tr");
     fila.className = concepto.clave === "total" ? "total" : "";
     fila.setAttribute("role", "row");
     fila.innerHTML =
       `<th role="rowheader" scope="row">${concepto.etiqueta}</th>` +
-      `<td role="cell" class="numero" data-rotulo="Factura"><input type="number" step="0.01" min="0" inputmode="decimal" data-clave="${concepto.clave}" value="${valor ?? ""}" ${distintos ? "disabled" : ""} aria-label="${concepto.etiqueta} según la factura"> kWh</td>` +
-      `<td role="cell" class="numero" data-rotulo="Solarman">${numero(comparable[concepto.clave])} kWh</td>` +
+      `<td role="cell" class="numero" data-rotulo="Factura"><input type="number" step="0.01" min="0" inputmode="decimal" data-clave="${concepto.clave}" value="${valor ?? ""}" aria-label="${concepto.etiqueta} según la factura"> kWh</td>` +
+      `<td role="cell" class="numero" data-rotulo="Solarman">${comparable ? `${numero(comparable[concepto.clave], 2)} kWh` : "—"}</td>` +
       `<td role="cell" class="numero" data-rotulo="Diferencia" data-desvio="${concepto.clave}"></td>` +
       `<td role="cell" class="regla" data-regla="${concepto.clave}"></td>`;
     cuerpo.appendChild(fila);
@@ -329,64 +340,51 @@ function pintarComparacion(refrescarFactura = false) {
 
   $("textoFactura").textContent = leido?.texto || "";
   pintarOrigenComparacion(leido);
-  $("comparacion").hidden = false;
+  $("comparacion").hidden = !leido;
   pintarDesvios();
 }
 
 const fechaCorta = (valor) => new Date(valor).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 
 // Que se vea de qué periodo es cada columna y si no casan.
+function curvasCotejo() {
+  return estado.demo ? estado.demo.curva : [...leerCurvas().values()].flat();
+}
+
 function pintarOrigenComparacion(f) {
-  const mesSolarman = mesDominante(estado.dias.map((d) => d.fecha));
-  const partes = [`${htmlFuente("solarman")} ${mesSolarman ? nombreMes(mesSolarman) : "—"}`];
-  const mesFactura = mesDeFactura(f) || estado.mesFactura;
-  if (f?.desde && f?.hasta) {
-    const desde = new Date(f.desde), hasta = new Date(f.hasta);
-    partes.unshift(`${htmlFuente("factura")} del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`);
-  } else if (f) {
-    partes.unshift(`${htmlFuente("factura")} sin periodo detectado · valores manuales de ${mesFactura ? nombreMes(mesFactura) : "mes pendiente"}`);
-  } else {
-    partes.unshift(`${htmlFuente("factura")} sin PDF cargado`);
-  }
-  const distintos = mesFactura && mesSolarman && mesFactura !== mesSolarman;
-  $("origenComparacion").innerHTML =
-    partes.join(" · ") +
-    (distintos
-      ? `<br><b class="desvio-mal">${htmlIcono("i-aviso")} No son del mismo mes: la factura es de ${nombreMes(mesFactura)} y los datos de Solarman de ${nombreMes(mesSolarman)}. Trae ${nombreMes(mesFactura)} en Datos antes de comparar.</b>`
-      : "");
+  const rango = periodoFactura(f);
+  $("origenComparacion").textContent = rango
+    ? `Del ${fechaCorta(rango.desde)} al ${fechaCorta(new Date(+rango.hasta - 1))}, ambos incluidos.`
+    : "Sin fechas confirmadas: las cifras aún no se pueden cotejar.";
 }
 
 function pintarDesvios() {
-  const medido = estado.cotejo?.solarman || estado.medido;
-  const mesSolarman = mesDominante(estado.dias.map((d) => d.fecha));
-  const distintos = estado.factura && (mesDeFactura(estado.factura) || estado.mesFactura) !== mesSolarman;
-
-  for (const concepto of CONCEPTOS) {
-    const celda = document.querySelector(`#tablaFactura [data-desvio="${concepto.clave}"]`);
-    const regla = document.querySelector(`#tablaFactura [data-regla="${concepto.clave}"]`);
-    const facturado = distintos ? null : valorFactura(concepto.clave);
-    if (facturado == null) {
+  const facturado = Object.fromEntries(CONCEPTOS.map((c) => [c.clave, valorFactura(c.clave)]));
+  const { cotejo, cobro, instalacion } = resumenCotejo(estado.factura, facturado, estado.serie, curvasCotejo(), estado.festivos);
+  estado.cotejo = cotejo;
+  const medido = cotejo.periodoConocido && cotejo.coberturaSolarman?.completa ? cotejo.solarman : null;
+  for (const { clave } of CONCEPTOS) {
+    const celda = document.querySelector(`#tablaFactura [data-desvio="${clave}"]`);
+    const regla = document.querySelector(`#tablaFactura [data-regla="${clave}"]`);
+    if (!celda || !regla) continue;
+    if (!medido || facturado[clave] == null) {
       celda.textContent = "—";
-      celda.className = "numero";
-      regla.innerHTML = "";
+      regla.replaceChildren();
       continue;
     }
-    const { diferencia, relativo } = diferenciaEnergia(facturado, medido[concepto.clave]);
-    const signo = diferencia > 0 ? "+" : "";
-    celda.textContent = `${signo}${numero(diferencia)} kWh (${relativo == null ? "sin base porcentual" : `${signo}${numero(relativo, 1)} %`})`;
-    celda.className = "numero";
-    regla.innerHTML = estado.cotejo?.coberturaSolarman?.completa ? htmlRegla(relativo) : "";
+    const { diferencia, relativo } = diferenciaEnergia(facturado[clave], medido[clave]);
+    celda.textContent = `${diferencia > 0 ? "+" : ""}${numero(diferencia, 2)} kWh`;
+    regla.innerHTML = htmlRegla(relativo);
   }
-
-  const caja = $("veredicto");
-  if (distintos) {
-    caja.className = "veredicto regular";
-    caja.textContent = "La factura y Solarman son de meses distintos: no se comparan ni se guarda esta factura en el mes de esos datos. Carga los datos del mismo mes que la factura.";
-    return;
+  const rango = cotejo.periodoConocido && cotejo.rango;
+  const periodo = $("periodoCotejo");
+  periodo.hidden = !rango;
+  periodo.textContent = rango ? `${fechaCorta(rango.desde)} – ${fechaCorta(new Date(+rango.hasta - 1))} · ${rango.hasta.getFullYear()}` : "";
+  for (const [id, [tono, texto]] of [["veredicto", cobro], ["veredictoInstalacion", instalacion]]) {
+    $(id).className = `veredicto ${tono}`;
+    $(id).textContent = texto;
   }
-  const resultado = diagnosticoCotejo(Object.fromEntries(CONCEPTOS.map((c) => [c.clave, valorFactura(c.clave)])), estado.cotejo);
-  caja.className = `veredicto ${resultado.tono}`;
-  caja.textContent = `${resultado.mensaje} ${notaPeriodo()}`;
+  refrescarCostes();
 }
 
 // El datalogger hace una foto cada pocos minutos: los picos cortos de compra y
@@ -573,6 +571,7 @@ function componerMes() {
           precioEnergia: f?.precio?.P1 ?? null,
           precioExcedentes: f?.precioExcedentes ?? null,
           importe: f?.totalAPagar ?? f?.total ?? null,
+          importeEnergia: f?.importeEnergia ?? null,
           referencia: f?.referencia ?? null,
         }
       : (previo?.factura ?? {}),
@@ -582,12 +581,30 @@ function componerMes() {
 
 // Si hay un mes reconocible se guarda solo: olvidarse del boton no puede costar los datos.
 function guardarSolo() {
+  if (estado.demo) return;
   const mes = componerMes();
+  let cambiado = Boolean(mes);
   if (mes) {
     guardarMes(mes);
     guardarSerie(mes.mes, serializarSerie(estado.serie));
-    sincronizarGuardado();
   }
+  // Una factura con periodo válido se archiva aunque no esté cargado SolarMAN.
+  const f = estado.factura;
+  const clave = mesDeFactura(f);
+  if (clave && clave !== mes?.mes && !f.restaurada && valorFactura("total") != null) {
+    const previo = leerHistorico().find((m) => m.mes === clave);
+    guardarMes({ ...previo, guardado: new Date().toISOString(), mes: clave, dias: previo?.dias || 0, factura: {
+      mes: clave, desde: new Date(f.desde).toISOString(), hasta: new Date(f.hasta).toISOString(),
+      comercializadora: f.comercializadora, importe: f.totalAPagar ?? f.total,
+      importeEnergia: f.importeEnergia ?? null,
+      lecturas: f.lecturas ?? null, precioEnergia: f.precio?.P1 ?? null,
+      precioExcedentes: f.precioExcedentes ?? null, referencia: f.referencia ?? null,
+      procedencia: f.procedencia ?? null,
+      ...Object.fromEntries(CONCEPTOS.map(({ clave: campo }) => [campo, valorFactura(campo)])),
+    }});
+    cambiado = true;
+  }
+  if (cambiado) sincronizarGuardado();
 }
 
 function sincronizarGuardado() {
@@ -603,7 +620,8 @@ function sincronizarGuardado() {
 }
 
 function pintarHistorico() {
-  const meses = leerHistorico();
+  const meses = estado.demo ? estado.demo.meses : leerHistorico();
+  pintarMesConsumo(meses);
   const hayDatos = Boolean(estado.serie);
   $("historico").hidden = !meses.length && !hayDatos;
   $("guardarMes").disabled = !hayDatos;
@@ -660,14 +678,16 @@ function pintarHistorico() {
     });
   });
 
-  cuerpo.querySelectorAll("[data-borrar]").forEach((boton) =>
+  cuerpo.querySelectorAll("[data-borrar]").forEach((boton) => {
+    boton.disabled = MODO_DEMO;
     boton.addEventListener("click", () => {
+      if (MODO_DEMO) return;
       borrarMes(boton.dataset.borrar);
       pintarHistorico();
       refrescarMesesContador();
       sincronizarGuardado();
-    })
-  );
+    });
+  });
 
   $("avisosHistorico").innerHTML = avisos.map(([tono, texto]) => `<p class="veredicto ${tono}">${texto}</p>`).join("");
   pintarGraficaHistorico(filas);
@@ -675,6 +695,45 @@ function pintarHistorico() {
   // La fila ampliada sigue abierta, con los datos al día, si su mes sigue guardado.
   if (mesAbierto && filas.some((f) => f.mes === mesAbierto)) pintarDetalleMes(mesAbierto, false);
   else cerrarDetalle();
+}
+
+function pintarMesConsumo(meses = estado.demo?.meses || leerHistorico()) {
+  const opciones = meses.filter((m) => m.detalle?.length || m.contador?.horas).sort((a,b) => b.mes.localeCompare(a.mes));
+  const menu = $("mesConsumo");
+  const anterior = menu.value;
+  menu.replaceChildren(...opciones.map((m) => new Option(nombreMes(m.mes), m.mes)));
+  if (opciones.some((m) => m.mes === anterior)) menu.value = anterior;
+  const m = opciones.find((o) => o.mes === menu.value);
+  $("consumoMes").hidden = !m;
+  if (!m) return;
+  const oficial = m.contador?.horas && !m.contador.estimadas && m.contador.cobertura?.completa;
+  const kwhCompra = oficial ? m.contador.total : m.medido?.total;
+  const cifras = [
+    ["Consumo de la casa", m.medido?.consumo, "SolarMAN"],
+    ["Comprado a la red", kwhCompra, oficial ? "Datadis" : "SolarMAN"],
+    ["Producción solar", m.medido?.produccion, "SolarMAN"],
+  ];
+  $("cifrasMesConsumo").innerHTML = cifras.map(([nombre, valor, fuente]) =>
+    `<div class="lectura"><dt>${nombre}</dt><dd>${numero(valor)} <small>kWh</small></dd><small>${Number.isFinite(valor) ? fuente : "Sin dato"}</small></div>`).join("");
+  const cubierto = m.cobertura?.porcentaje;
+  $("notaMesConsumo").textContent = !m.detalle?.length ? "Sin curva SolarMAN para dibujar el consumo diario."
+    : `Gráfica de SolarMAN. ${Number.isFinite(cubierto) ? `${numero(cubierto, 1)} % del mes registrado.` : "Cobertura mensual sin verificar."}`;
+  if (!m.detalle?.length) {
+    $("graficaMesConsumo").parentElement.hidden = true;
+    $("leyendaMesConsumo").hidden = true;
+    return;
+  }
+  $("graficaMesConsumo").parentElement.hidden = false;
+  $("leyendaMesConsumo").hidden = false;
+  const datos = new Map(m.detalle.map((d) => [Number(d[0].slice(-2)), d]));
+  const [a, mes] = m.mes.split("-").map(Number);
+  const dias = Array.from({ length: new Date(a, mes, 0).getDate() }, (_, i) => i + 1);
+  const series = [
+    { nombre:"Casa", color: COLORES.produccion, valores:dias.map((dia) => datos.get(dia)?.[2] ?? null) },
+    { nombre:"Comprado", color: COLORES.importada, valores:dias.map((dia) => datos.get(dia)?.[3] ?? null) }
+  ];
+  leyenda("leyendaMesConsumo", series.map(({nombre, color}) => [nombre, color]));
+  barrasAgrupadas($("graficaMesConsumo"), { etiquetas: dias.map(String), series });
 }
 
 // El año en rayos (§5.4): solo con dos o más meses medidos del mismo año.
@@ -834,14 +893,6 @@ function pintarGraficaHistorico(filas) {
   });
 }
 
-// Comparar dos periodos distintos no significa nada, así que se avisa.
-function notaPeriodo() {
-  const c = estado.cotejo?.coberturaSolarman;
-  if (!c) return "La cobertura de Solarman no está verificada.";
-  return `Solarman: ${numero(c.horas, 1)} de ${numero(c.esperadas, 0)} horas del periodo (${numero(c.porcentaje, 1)} %). ` +
-    (c.completa ? "Sus diferencias son orientativas: mide en otro punto de la instalación." : "Registro incompleto: no se pueden atribuir las diferencias a una avería o a un cobro incorrecto.");
-}
-
 // --- Gráficas --------------------------------------------------------------
 
 function prepararGraficas() {
@@ -849,8 +900,7 @@ function prepararGraficas() {
   selector.innerHTML = estado.dias
     .map((dia) => `<option value="${dia.clave}">${dia.fecha.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })}</option>`)
     .join("");
-  const mejor = estado.dias.reduce((a, b) => (b.produccion > a.produccion ? b : a), estado.dias[0]);
-  selector.value = mejor.clave;
+  if (estado.dias.length) selector.value = estado.dias.at(-1).clave;
   $("graficas").hidden = false;
   pintarDia();
   pintarMes();
@@ -899,7 +949,7 @@ const contador = { suministros: [], curvas: leerCurvas() };
 
 function refrescarMesesContador() {
   // Traer de la nube o restaurar una copia mete curvas nuevas en disco: hay que releerlas.
-  contador.curvas = leerCurvas();
+  contador.curvas = estado.demo ? agruparPorMes(estado.demo.curva) : leerCurvas();
   const descargados = [...contador.curvas.keys()].sort();
   const elegido = $("mesContador").value;
   const opciones = descargados.map((m) => `<option value="${m}">${nombreMes(m)}</option>`).join("");
@@ -909,7 +959,8 @@ function refrescarMesesContador() {
     $(id).value = mes;
   }
   pintarCurvaContador();
-  if (estado.serie) pintarComparacion();
+  revisionCostes++;
+  pintarComparacion();
 }
 
 function marcaDatadis(texto, tono = "") {
@@ -937,6 +988,7 @@ async function entrarEnDatadis(evento) {
     const hoy = new Date();
     $("hastaDatadis").value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
     $("desdeDatadis").value = `${hoy.getFullYear() - 1}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+    sugerirPeriodoDatadis();
     $("descargaDatadis").hidden = false;
     marcaDatadis(`Dentro · ${contador.suministros.length} suministro${contador.suministros.length === 1 ? "" : "s"}`);
     pintarContrato();
@@ -1317,12 +1369,14 @@ $("bajarNube").addEventListener("click", async () => {
   }
 });
 
-$("urlNube").value = urlNube();
-$("claveNube").value = claveMaestra();
-marcarNube();
+if (!MODO_DEMO) {
+  $("urlNube").value = urlNube();
+  $("claveNube").value = claveMaestra();
+  marcarNube();
+}
 
 // Al abrir, lo de la nube se funde con lo de este navegador antes de pintar nada.
-if (hayNube()) {
+if (!MODO_DEMO && hayNube()) {
   bajarDeNube()
     .then((r) => {
       if (!r.vacio && (r.nuevos || r.fusionados)) {
@@ -1352,7 +1406,21 @@ function restaurarSerie() {
   $("estadoDatos").textContent = `${nombreMes(guardado.mes)} · guardado en este navegador`;
 }
 
-restaurarSerie();
+if (estado.demo) {
+  estado.serie = estado.demo.serie;
+  estado.factura = estado.demo.factura;
+  estado.mesFactura = mesDeFactura(estado.factura);
+  $("estadoFactura").textContent = "Factura ficticia de ejemplo";
+  $("estadoDatos").textContent = "Serie SolarMAN de ejemplo";
+  refrescarConSerie();
+} else {
+  restaurarSerie();
+  if (!estado.factura) {
+    const ultima = leerHistorico().filter(({factura}) => Number.isFinite(factura?.total) && periodoFactura(factura))
+      .sort((a,b) => +new Date(b.factura.hasta) - +new Date(a.factura.hasta))[0];
+    if (ultima) actualizarFacturaGuardada(ultima.mes);
+  }
+}
 pintarHistorico();
 refrescarMesesContador();
 $("accesoDatadis").addEventListener("submit", entrarEnDatadis);
@@ -1365,7 +1433,10 @@ for (const id of ["mesContador", "mesContadorDia"]) {
     pintarCurvaContador();
   });
 }
-$("selectorDia").addEventListener("change", pintarDia);
+$("selectorDia").addEventListener("change", () => {
+  pintarDia();
+  refrescarCostes({fecha:$("selectorDia").value});
+});
 $("diaAnterior").addEventListener("click", () => moverDia(-1));
 $("diaSiguiente").addEventListener("click", () => moverDia(1));
 
@@ -1375,6 +1446,7 @@ function moverDia(paso) {
   if (indice < 0 || indice >= selector.options.length) return;
   selector.selectedIndex = indice;
   pintarDia();
+  refrescarCostes({fecha:selector.value});
 }
 
 let temporizador;
@@ -1396,7 +1468,7 @@ const CABECERAS_SOLARMAN = [
 ];
 
 async function prepararDesdeSolarman() {
-  if (!hayNube()) return;
+  if (MODO_DEMO || !hayNube()) return;
   try {
     const respuesta = await pedirNube("/solarman/curva");
     if (!respuesta.ok) return;
@@ -1414,6 +1486,43 @@ async function prepararDesdeSolarman() {
   } catch {
     // Sin conexión con la nube la tarjeta simplemente no aparece.
   }
+}
+
+const archivoParaCostes = new Map();
+async function leerArchivoSolarMAN(mes) {
+  if (MODO_DEMO || !hayNube()) return null;
+  if (archivoParaCostes.has(mes)) return archivoParaCostes.get(mes);
+  const pendiente = (async () => {
+    try {
+      const respuesta = await pedirNube(`/solarman/curva?mes=${encodeURIComponent(mes)}`);
+      if (!respuesta.ok) return null;
+      const { dias } = await respuesta.json();
+      const f = Object.keys(dias || {}).sort().flatMap((dia) =>
+        dias[dia].map(([t,...valores]) => [new Date(t*1000),...valores.map((v)=>v ?? "")]));
+      return f.length ? construirSerie(f,detectarRoles(CABECERAS_SOLARMAN),CABECERAS_SOLARMAN.map(unidadDeCabecera)) : null;
+    } catch { return null; }
+  })();
+  archivoParaCostes.set(mes,pendiente);
+  pendiente.then((r)=>{ if (!r) archivoParaCostes.delete(mes); });
+  return pendiente;
+}
+
+async function serieParaCostes({desde,hasta}, propia) {
+  if (MODO_DEMO || !hayNube()) return propia;
+  const meses = [...new Set(diasMadrid(desde,hasta).map(d=>d.slice(0,7)))];
+  const series = [];
+  for(let i=0;i<meses.length;i+=3) {
+    series.push(...(await Promise.all(meses.slice(i,i+3).map(leerArchivoSolarMAN))).filter(Boolean));
+  }
+  if (!series.length) return propia;
+  const base = propia ?? series[0];
+  const compatibles = series.filter(s=>JSON.stringify(s.unidadesRol)===JSON.stringify(base.unidadesRol));
+  const map = new Map(compatibles.flatMap(s=>s.registros).map(r=>[+r.instante,r]));
+  // Al combinar intervalos solo se toma un punto por instante, con prioridad para
+  // el Excel cargado por la persona. El cálculo recorta el periodo y mide los huecos.
+  for(const r of propia?.registros || []) map.set(+r.instante,r);
+  const registros = [...map.values()].sort((a,b)=>a.instante-b.instante);
+  return registros.length ? {...base,registros} : propia;
 }
 
 async function traerDeSolarman() {
@@ -1447,83 +1556,195 @@ prepararDesdeSolarman();
 
 // --- Pestañas --------------------------------------------------------------
 
-const PESTANAS = ["ahora", "datos", "cuadra", "meses", "dia", "informe"];
+const PESTANAS = ["ahora", "consumo", "cuadra"];
 const informe = iniciarInforme({ $, pedirNube, hayNube, abrirPestana });
-
-// Las gráficas se miden con clientWidth, que dentro de un panel oculto vale 0
-// y las deja del ancho de reserva. Por eso cada panel se repinta al mostrarse.
-function repintarPanel(nombre) {
-  if (nombre === "ahora") pintarAhora();
-  if (nombre === "informe") informe.cargar();
-  if (nombre === "cuadra") pintarCurvaContador();
-  if (nombre === "meses") pintarHistorico();
-  if (nombre === "dia" && estado.serie) {
-    pintarDia();
-    pintarMes();
+let consumoVista = "dia";
+let cargandoInforme = false;
+function cargarInforme() {
+  if (MODO_DEMO) {
+    $("informeVista").textContent = "En el modo de ejemplo no se conecta al servidor. En tu cuenta, aquí se abre el informe diario.";
+    return;
   }
+  if (!cargandoInforme && $("informePlegado").open) {
+    cargandoInforme = true;
+    const ruta = location.hash;
+    Promise.resolve(informe.cargar()).finally(() => {
+      cargandoInforme = false;
+      if (location.hash !== ruta && location.hash.startsWith("#informe=")) cargarInforme();
+    });
+  }
+}
+function repintarPanel(nombre) {
+  if (nombre === "ahora") { pintarAhora(); cargarInforme(); }
+  if (nombre === "cuadra") { pintarDesvios(); pintarCurvaContador(); }
+  if (nombre === "consumo") {
+    if (consumoVista === "meses") pintarHistorico();
+    else if (estado.serie) { pintarDia(); pintarMes(); }
+  }
+  refrescarCostes();
 }
 
 function refrescarVacios() {
-  for (const nombre of PESTANAS) {
-    const panel = $(`panel-${nombre}`);
-    const cartel = panel.querySelector(".vacio");
-    if (!cartel) continue;
-    const hayAlgo = Boolean(panel.querySelector("section:not([hidden])"));
-    if (cartel.hidden !== hayAlgo) cartel.hidden = hayAlgo;
-  }
+  $("panel-dia").querySelector(".vacio").hidden = !$("graficas").hidden;
+  $("panel-meses").querySelector(".vacio").hidden = !$("historico").hidden;
 }
 
-function abrirPestana(nombre, guardarEnUrl = true) {
-  // Un enlace de notificación llega como #informe=AAAA-MM-DD.
-  nombre = nombre.split("=")[0];
-  if (!PESTANAS.includes(nombre)) nombre = "ahora";
+function abrirPestana(ruta, guardarEnUrl = true) {
+  const sub = (ruta || "").split("=")[0];
+  const nombre = ["dia","meses"].includes(sub) ? "consumo"
+    : sub === "datos" ? "cuadra" : sub === "informe" ? "ahora"
+    : PESTANAS.includes(sub) ? sub : "ahora";
+  if (sub === "dia" || sub === "meses") consumoVista = sub;
+  for (const vista of ["dia","meses"]) {
+    $(`panel-${vista}`).hidden = vista !== consumoVista;
+    $(`pestana-${vista}`).setAttribute("aria-pressed", String(vista === consumoVista));
+  }
   for (const otra of PESTANAS) {
-    const pestana = $(`pestana-${otra}`);
     const activa = otra === nombre;
-    pestana.setAttribute("aria-selected", String(activa));
-    pestana.tabIndex = activa ? 0 : -1;
+    $(`pestana-${otra}`).setAttribute("aria-selected", String(activa));
+    $(`pestana-${otra}`).tabIndex = activa ? 0 : -1;
     $(`panel-${otra}`).hidden = !activa;
   }
-  if (guardarEnUrl) history.replaceState(null, "", `#${nombre}`);
+  if (sub === "datos") $("fuentesPlegado").open = true;
+  if (sub === "informe") $("informePlegado").open = true;
+  if (guardarEnUrl) history.replaceState(null, "", `#${nombre === "consumo" ? consumoVista : ruta || nombre}`);
   repintarPanel(nombre);
   refrescarVacios();
 }
 
-for (const nombre of PESTANAS) {
-  $(`pestana-${nombre}`).addEventListener("click", () => abrirPestana(nombre));
-}
-
+for (const nombre of PESTANAS) $(`pestana-${nombre}`).addEventListener("click", () => abrirPestana(nombre));
+for (const modo of ["dia","meses"]) $(`pestana-${modo}`).addEventListener("click", () => abrirPestana(modo));
+$("mesConsumo").addEventListener("change", () => {
+  pintarMesConsumo();
+  refrescarCostes({mes:$("mesConsumo").value});
+});
+$("informePlegado").addEventListener("toggle", cargarInforme);
+$("detalleFactura").addEventListener("toggle", () => { if ($("detalleFactura").open) pintarCurvaContador(); });
+$("habitosPlegado").addEventListener("toggle", () => {
+  if ($("habitosPlegado").open && estado.serie) { pintarMes(); pintarCurvaContador(); }
+});
+$("archivoPlegado").addEventListener("toggle", () => { if ($("archivoPlegado").open) pintarHistorico(); });
 document.querySelector(".lista-pestanas").addEventListener("keydown", (evento) => {
   const paso = { ArrowLeft: -1, ArrowRight: 1 }[evento.key];
-  if (!paso) return;
+  if (!paso && !["Home","End"].includes(evento.key)) return;
   evento.preventDefault();
   const actual = PESTANAS.findIndex((n) => $(`pestana-${n}`).getAttribute("aria-selected") === "true");
-  const destino = PESTANAS[(actual + paso + PESTANAS.length) % PESTANAS.length];
+  const destino = PESTANAS[evento.key === "Home" ? 0 : evento.key === "End" ? PESTANAS.length-1 : (actual + paso + PESTANAS.length) % PESTANAS.length];
   abrirPestana(destino);
   $(`pestana-${destino}`).focus();
 });
-
-window.addEventListener("hashchange", () => abrirPestana(location.hash.slice(1), false));
-
-// Los paneles se van llenando segun llegan los datos: el cartel de vacio se
-// entera solo, mirando cuando alguna seccion deja de estar oculta.
+window.addEventListener("hashchange", () => { if (location.hash !== "#contenido") abrirPestana(location.hash.slice(1), false); });
 const vigilante = new MutationObserver(refrescarVacios);
-for (const nombre of PESTANAS) {
-  vigilante.observe($(`panel-${nombre}`), { attributes: true, attributeFilter: ["hidden"], subtree: true });
+for (const id of ["graficas","historico"]) vigilante.observe($(id), { attributes:true, attributeFilter:["hidden"] });
+
+function sugerirPeriodoDatadis() {
+  const periodo = periodoFactura(estado.factura);
+  if (!periodo) return;
+  $("desdeDatadis").value = claveDia(periodo.desde).slice(0,7);
+  $("hastaDatadis").value = claveDia(new Date(+periodo.hasta - 1)).slice(0,7);
 }
-
+function enfocarFuente(id) {
+  if ($("ajustes").open) $("ajustes").close();
+  abrirPestana("datos");
+  if (!$("descargaDatadis").hidden) { sugerirPeriodoDatadis(); $("desdeDatadis").focus(); }
+  else $(id).focus();
+}
+$("irContador").addEventListener("click", () => enfocarFuente("nifDatadis"));
+$("ajustesContador").addEventListener("click", () => enfocarFuente("nifDatadis"));
+$("irSolar").addEventListener("click", () => $("ficheroDatos").click());
 $("abrirAjustes").addEventListener("click", () => $("ajustes").showModal());
+$("ajustesInforme").addEventListener("click", () => {
+  $("ajustes").close();
+  abrirPestana("informe");
+  $("informePlegado").querySelector("summary").focus();
+});
+$("facturaManual").addEventListener("click", () => {
+  estado.factura ||= { consumo: {}, precio: {}, texto: "" };
+  const rango = periodoFactura(estado.factura);
+  $("facturaDesde").value = rango ? claveDia(rango.desde) : "";
+  $("facturaHasta").value = rango ? claveDia(new Date(+rango.hasta - 1)) : "";
+  $("detalleFactura").open = true;
+  $("fechasFactura").hidden = false;
+  pintarComparacion();
+  $("facturaDesde").focus();
+});
+$("guardarCifrasFactura").addEventListener("click", () => {
+  const marca = $("guardadoFactura");
+  if (MODO_DEMO) { marca.textContent = "Es un ejemplo; no se guarda en tu histórico."; return; }
+  if (!periodoFactura(estado.factura) || valorFactura("total") == null) {
+    marca.textContent = "Indica las fechas y los kWh de compra total antes de guardar.";
+    return;
+  }
+  estado.factura.restaurada = false;
+  try {
+    guardarSolo();
+    pintarHistorico();
+    marca.textContent = "Cifras guardadas en este navegador.";
+  } catch (error) {
+    marca.textContent = `No se han guardado: ${error.message}`;
+  }
+});
+$("fechasFactura").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const desde = $("facturaDesde").value;
+  const hasta = $("facturaHasta").value;
+  if (hasta < desde) { avisar("El último día no puede ser anterior al primero."); return; }
+  const leer = (dia) => new Date(...dia.split("-").map((n, i) => +n - (i === 1 ? 1 : 0)));
+  const fin = leer(hasta);
+  if (estado.factura.comercializadora === "Octopus") fin.setDate(fin.getDate() + 1);
+  Object.assign(estado.factura, { desde: leer(desde), hasta: fin, restaurada:false });
+  estado.mesFactura = mesDeFactura(estado.factura);
+  avisar("");
+  pintarComparacion();
+  guardarSolo();
+  pintarHistorico();
+});
 
+function cambiarModoEjemplo() {
+  const url = new URL(location.href);
+  if (MODO_DEMO) url.searchParams.delete("demo"); else url.searchParams.set("demo","1");
+  location.assign(url.href);
+}
+$("demoToggle").addEventListener("click", cambiarModoEjemplo);
+$("abrirDemo").addEventListener("click", cambiarModoEjemplo);
+if (MODO_DEMO) {
+  $("barraEjemplo").hidden = false;
+  $("abrirDemo").hidden = true;
+  $("demoToggle").textContent = "Salir del ejemplo";
+  document.querySelector(".preview-strip > p").textContent = "Datos ficticios · sin conexiones";
+  for (const id of ["soltarFactura","soltarDatos","accesoDatadis","descargaDatadis","desdeSolarman","informeAjustes","nubePlegada","formAsesor"]) $(id).inert = true;
+  for (const id of ["irContador","irSolar","ajustesContador","guardarMes","ficheroHistorico","tokenSolarman","vincularSolarman"]) $(id).disabled = true;
+}
+costes = iniciarCostes({
+  $,
+  contexto:()=>({ serie:estado.serie, datadis:curvasCotejo(), factura:estado.factura, festivos:estado.festivos, revision:revisionCostes }),
+  cargarSerie:serieParaCostes,
+  demo:MODO_DEMO,
+  leerTarifa:leerTarifaCostes,
+});
+if (estado.dias.length) costes.ponerDia(estado.dias.at(-1).clave);
+$("costeFechaDia").addEventListener("change",()=>{
+  const selector=$("selectorDia");
+  const dia=$("costeFechaDia").value;
+  if ([...selector.options].some(o=>o.value===dia)) {
+    selector.value=dia;
+    pintarDia();
+  }
+});
+$("costeFechaMes").addEventListener("change",()=>{
+  const selector=$("mesConsumo");
+  const mes=$("costeFechaMes").value;
+  if ([...selector.options].some(o=>o.value===mes)) {
+    selector.value=mes;
+    pintarMesConsumo();
+  }
+});
 iniciarAhora({ visible: () => !$("panel-ahora").hidden });
 abrirPestana(location.hash.slice(1), false);
-
-// Los ejes de los canvas van en Plex Mono: si la fuente llega después del primer
-// pintado, se repinta una vez la pestaña abierta (Ahora no tiene canvas).
 document.fonts?.ready.then(() => {
   const abierta = PESTANAS.find((nombre) => !$(`panel-${nombre}`).hidden);
   if (abierta && abierta !== "ahora") repintarPanel(abierta);
 });
-
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }

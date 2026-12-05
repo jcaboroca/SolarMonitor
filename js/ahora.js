@@ -1,3 +1,4 @@
+import { MODO_DEMO, contextoEjemplo } from "./demo.js";
 // Pestaña «Ahora»: junta dato en vivo, habitos y prevision y pinta el semaforo.
 // Toda la logica energetica vive en js/asesor/; aqui solo se trae y se pinta.
 
@@ -46,6 +47,8 @@ const POR_DEFECTO = {
   potenciaContratadaKw: 3.1,
   indexada: true,
   suplemento: INDEXADA_POR_DEFECTO.suplemento,
+  peajes: { ...INDEXADA_POR_DEFECTO.peajes },
+  precioExcedentesConfirmado: false,
   bateria: { ...BATERIA_POR_DEFECTO },
   tarifa: { energia: { ...TARIFA_POR_DEFECTO.energia }, excedentes: TARIFA_POR_DEFECTO.excedentes },
   aparatos: [],
@@ -62,13 +65,28 @@ function leerConfig() {
     ...POR_DEFECTO,
     ...c,
     bateria: { ...POR_DEFECTO.bateria, ...c.bateria },
+    peajes: { ...POR_DEFECTO.peajes, ...c.peajes },
     tarifa: {
       energia: { ...POR_DEFECTO.tarifa.energia, ...c.tarifa?.energia },
       excedentes: c.tarifa?.excedentes ?? POR_DEFECTO.tarifa.excedentes,
+      impuestoElectrico: c.tarifa?.impuestoElectrico ?? TARIFA_POR_DEFECTO.impuestoElectrico,
+      iva: c.tarifa?.iva ?? TARIFA_POR_DEFECTO.iva,
     },
   };
 }
 const guardarConfig = (cambios) => guardarJson(CLAVE_CONFIG, { ...leerConfig(), ...cambios });
+
+// Una configuración del navegador para las vistas interactivas, no un precio contractual.
+export function leerTarifaCostes() {
+  const c = leerConfig();
+  const validos = Object.fromEntries(["P1","P2","P3"].map((p) => [p, Number.isFinite(c.peajes[p]) ? c.peajes[p] : INDEXADA_POR_DEFECTO.peajes[p]]));
+  return {
+    indexada:c.indexada, peajes:validos, suplemento:c.suplemento,
+    energia:c.indexada ? undefined : c.tarifa.energia,
+    impuestoElectrico:c.tarifa.impuestoElectrico, iva:c.tarifa.iva,
+    precioExcedentes:c.precioExcedentesConfirmado ? c.tarifa.excedentes : null,
+  };
+}
 
 // --- Datos -------------------------------------------------------------------
 
@@ -140,7 +158,7 @@ async function traerMercado(c, ahora) {
   if (cache && cache.dia === diaIso(ahora) && ahora - cache.traido < HORA) return cache;
   try {
     const json = await (await fetch(urlMercado(ahora))).json();
-    if (!leerMercado(json).size) throw new Error("REE no ha devuelto precios.");
+    if (!leerMercado(json,{completo:true}).size) throw new Error("REE no ha devuelto precios.");
     const nuevo = { dia: diaIso(ahora), traido: ahora.getTime(), json };
     guardarJson(CLAVE_MERCADO, nuevo);
     return nuevo;
@@ -171,9 +189,14 @@ async function traerCalibracion(c, horas) {
 // --- Calculo -----------------------------------------------------------------
 
 let contexto = null;
+let aparatoDemo = "lavadora";
 
 async function calcular() {
   const c = leerConfig();
+  if (MODO_DEMO) {
+    contexto = contextoEjemplo({ ...c, aparato: aparatoDemo });
+    return;
+  }
   const ahora = new Date();
   const [vivoGuardado, prevision, mercadoGuardado] = await Promise.all([traerVivo(), traerPrevision(c), traerMercado(c, ahora)]);
   const estadoWorker = vivoGuardado?.estado;
@@ -193,8 +216,8 @@ async function calcular() {
   const socTipico = habitos.socTipico(ahora.getHours());
   const socPct = vivo?.soc ?? socTipico ?? 50;
 
-  const mercado = mercadoGuardado?.json ? leerMercado(mercadoGuardado.json) : new Map();
-  const horaria = mercado.size ? preciosIndexados(mercado, { ...INDEXADA_POR_DEFECTO, suplemento: c.suplemento ?? INDEXADA_POR_DEFECTO.suplemento }) : null;
+  const mercado = mercadoGuardado?.json && mercadoGuardado.dia === diaIso(ahora) ? leerMercado(mercadoGuardado.json,{completo:true}) : new Map();
+  const horaria = mercado.size ? preciosIndexados(mercado, { peajes:c.peajes, suplemento:c.suplemento ?? INDEXADA_POR_DEFECTO.suplemento }) : null;
   const ultimaHoraConPrecio = mercado.size ? Math.max(...mercado.keys()) : null;
 
   contexto = {
@@ -269,7 +292,7 @@ function cifrasDe(m, opciones) {
 function pintarFrescura(k) {
   const frescura = $("frescura");
   frescura.classList.toggle("vivo", Boolean(k.fresco));
-  frescura.replaceChildren(elemento("span", "punto"), elemento("span", "", k.vivo ? `Solarman · ${haceCuanto(k.ahora - k.vivo.instante)}` : "Sin lectura en vivo"));
+  frescura.replaceChildren(elemento("span", "punto"), elemento("span", "", MODO_DEMO ? "Datos de ejemplo" : k.vivo ? `SolarMAN · ${haceCuanto(k.ahora - k.vivo.instante)}` : "Sin lectura en vivo"));
 
   // Con una lectura vieja no hace falta aviso: la nota bajo las lecturas ya lo dice.
   const partes = [];
@@ -367,7 +390,7 @@ function pintarLecturas(m, dato) {
     return;
   }
   if (m.vivo) {
-    const estado = m.vivo.fresco ? "en vivo" : "antigua";
+    const estado = MODO_DEMO ? "ejemplo" : m.vivo.fresco ? "en vivo" : "antigua";
     caja.replaceChildren(
       lectura("l-sol", "i-sol", "Sol", estado, grande("vivo:solarW")),
       lectura("l-casa", "i-casa", "Casa", estado, grande("vivo:casaW")),
@@ -678,6 +701,7 @@ function prepararExploracion() {
 
 function abrirAjustesAsesor(evento) {
   evento.preventDefault();
+  if (!$("ajustes").open) $("ajustes").showModal();
   const plegable = $("formAsesor").closest("details");
   plegable.open = true;
   plegable.scrollIntoView({ block: "start", behavior: conMovimiento() ? "smooth" : "auto" });
@@ -749,6 +773,19 @@ function pintarDecision() {
   }
 
   pintarFrescura(k);
+  const motivo = $("recomendacionCorta");
+  const espera = decision.mejor && decision.mejor !== decision.ahora;
+  const estimacion = !MODO_DEMO && (!k.fresco || k.sinUbicacion || k.falloPrevision || k.falloMercado || k.sinPrecioManana);
+  if (decision.excedePotencia) motivo.textContent = "Con lo que ya está encendido podrías superar la potencia contratada.";
+  else if (estimacion) {
+    const bateria = !k.fresco ? (k.vivo ? "Batería: última lectura" : "Batería estimada") : "";
+    const tarifa = k.c.indexada && (k.falloMercado || k.sinPrecioManana) ? "Las horas sin precio usan medias" : "";
+    const sol = k.sinUbicacion || k.falloPrevision ? "Sin previsión solar reciente" : "";
+    motivo.textContent = [bateria, tarifa, sol].filter(Boolean).join(" · ") + ".";
+  }
+  else if (espera) motivo.textContent = `Ahorro estimado al esperar: ${euros(decision.ahorro)} por ciclo.`;
+  else if (decision.ahora) motivo.textContent = "No hay una franja claramente mejor para este ciclo.";
+  else motivo.textContent = "";
 
   // ¿Por que?
   const lista = $("razones");
@@ -866,8 +903,13 @@ function pintarAparatos(elegida) {
       boton.tabIndex = a.id === elegida.id ? 0 : -1;
       boton.append(conIcono(elemento("span"), iconoAparato(a.id)), elemento("span", "", a.nombre));
       boton.addEventListener("click", () => {
-        guardarConfig({ aparato: a.id });
-        contexto.c = leerConfig();
+        if (MODO_DEMO) {
+          aparatoDemo = a.id;
+          contexto.c = { ...contexto.c, aparato:a.id };
+        } else {
+          guardarConfig({ aparato: a.id });
+          contexto.c = leerConfig();
+        }
         pintarDecision();
       });
       return boton;
@@ -900,6 +942,9 @@ const CAMPOS = [
   ["ajP2", (c) => c.tarifa.energia.P2, (c, v) => (c.tarifa.energia.P2 = v ?? TARIFA_POR_DEFECTO.energia.P2)],
   ["ajP3", (c) => c.tarifa.energia.P3, (c, v) => (c.tarifa.energia.P3 = v ?? TARIFA_POR_DEFECTO.energia.P3)],
   ["ajExcedentes", (c) => c.tarifa.excedentes, (c, v) => (c.tarifa.excedentes = v ?? TARIFA_POR_DEFECTO.excedentes)],
+  ...["P1","P2","P3"].map((p) => [`ajPeaje${p}`, (c) => c.peajes[p], (c,v) => { c.peajes[p] = v ?? INDEXADA_POR_DEFECTO.peajes[p]; }]),
+  ["ajImpuesto", (c) => c.tarifa.impuestoElectrico * 100, (c,v) => { c.tarifa.impuestoElectrico = v === null ? TARIFA_POR_DEFECTO.impuestoElectrico : v/100; }],
+  ["ajIva", (c) => c.tarifa.iva * 100, (c,v) => { c.tarifa.iva = v === null ? TARIFA_POR_DEFECTO.iva : v/100; }],
   ["ajSuplemento", (c) => c.suplemento, (c, v) => (c.suplemento = v ?? INDEXADA_POR_DEFECTO.suplemento)],
 ];
 
@@ -912,6 +957,7 @@ function pintarAjustes() {
   const c = leerConfig();
   for (const [id, leer] of CAMPOS) $(id).value = leer(c) ?? "";
   $("ajIndexada").checked = c.indexada;
+  $("ajExcedentesConfirmados").checked = c.precioExcedentesConfirmado;
   const cuerpo = $("tablaAparatos").querySelector("tbody");
   const propios = combinarAparatos(c.aparatos);
   cuerpo.replaceChildren(
@@ -951,6 +997,7 @@ function guardarAjustes() {
   const c = leerConfig();
   for (const [id, , escribir] of CAMPOS) escribir(c, leerNumero($(id)));
   c.indexada = $("ajIndexada").checked;
+  c.precioExcedentesConfirmado = $("ajExcedentesConfirmados").checked;
   c.aparatos = [...$("tablaAparatos").querySelectorAll("tbody tr")].map((fila) => {
     const propio = { id: fila.dataset.id };
     for (const input of fila.querySelectorAll("input")) {
@@ -1036,7 +1083,9 @@ export function iniciarAhora({ visible }) {
   });
   pintarAjustes();
   $("formAsesor").addEventListener("change", () => {
+    if (!$("formAsesor").checkValidity()) return;
     guardarAjustes();
+    document.dispatchEvent(new Event("tarifa-configurada"));
     pintarAhora();
   });
   $("formAsesor").addEventListener("submit", (evento) => evento.preventDefault());

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="solar-v2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#14110E">
+<meta name="theme-color" content="#101719">
 <title>Solar Monitor</title>
 <link rel="icon" href="assets/icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icono-180.png">
@@ -15,7 +15,7 @@
 <link rel="preload" href="vendor/fuentes/IBM%20Plex%20Sans%20Var-Roman-Latin1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fuentes/IBM%20Plex%20Mono%20Var-Roman-Latin1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
-</head>
+<link rel="stylesheet" href="redesign.css"></head>
 <body>
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" hidden>
 <!-- Iconos de Phosphor Icons — Copyright (c) 2023 Phosphor Icons — Licencia MIT — phosphor-icons/core@2b75f3ad12b420c9504ef05df8d2564a28f8500e — texto íntegro en vendor/phosphor/LICENSE. Los símbolos con data-origen="propio" son de este proyecto. -->
@@ -55,49 +55,25 @@
 
 <header class="cabecera">
   <div class="contenedor cabecera-fila">
-    <h1 class="marca"><svg class="marca-glifo" viewBox="0 0 24 14" aria-hidden="true" focusable="false"><path d="M2 13a10 10 0 0 1 20 0"/><path d="M0 13h24"/><circle cx="17" cy="5.6" r="2"/></svg>Solar Monitor</h1>
+    <h1 class="marca"><svg class="marca-glifo" viewBox="0 0 24 14" aria-hidden="true" focusable="false"><path d="M2 13a10 10 0 0 1 20 0"></path><path d="M0 13h24"></path><circle cx="17" cy="5.6" r="2"></circle></svg>Solar Monitor</h1>
     <button class="btn cuadrado" type="button" id="abrirAjustes" aria-label="Ajustes" title="Ajustes"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-ajustes"></use></svg></button>
     <nav class="pestanas" aria-label="Secciones">
-      <div class="lista-pestanas" role="tablist">
-        <button role="tab" type="button" id="pestana-ahora" data-panel="ahora" aria-controls="panel-ahora" aria-selected="true">
-          <span class="num" aria-hidden="true">01</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-ahora"></use></svg></span><span class="rotulo">Ahora</span>
-        </button>
-        <button role="tab" type="button" id="pestana-datos" data-panel="datos" aria-controls="panel-datos" aria-selected="false" tabindex="-1">
-          <span class="num" aria-hidden="true">02</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-datos"></use></svg></span><span class="rotulo">Datos</span>
-        </button>
-        <button role="tab" type="button" id="pestana-cuadra" data-panel="cuadra" aria-controls="panel-cuadra" aria-selected="false" tabindex="-1">
-          <span class="num" aria-hidden="true">03</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cuadra"></use></svg></span><span class="rotulo">¿Cuadra?</span>
-        </button>
-        <button role="tab" type="button" id="pestana-meses" data-panel="meses" aria-controls="panel-meses" aria-selected="false" tabindex="-1">
-          <span class="num" aria-hidden="true">04</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-meses"></use></svg></span><span class="rotulo">Mes a mes</span>
-        </button>
-        <button role="tab" type="button" id="pestana-dia" data-panel="dia" aria-controls="panel-dia" aria-selected="false" tabindex="-1">
-          <span class="num" aria-hidden="true">05</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-dia"></use></svg></span><span class="rotulo">Día a día</span>
-        </button>
-        <button role="tab" type="button" id="pestana-informe" data-panel="informe" aria-controls="panel-informe" aria-selected="false" tabindex="-1">
-          <span class="num" aria-hidden="true">06</span><span class="icono" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg></span><span class="rotulo">Informe</span>
-        </button>
-      </div>
-    </nav>
+      <div class="lista-pestanas" role="tablist" aria-label="Solar Monitor"><button role="tab" id="pestana-ahora" type="button" aria-controls="panel-ahora" aria-selected="true" tabindex="0" class="nav-tab"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg><span>Hoy</span></button><button role="tab" id="pestana-consumo" type="button" aria-controls="panel-consumo" aria-selected="false" tabindex="-1" class="nav-tab"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-dia"></use></svg><span>Consumo</span></button><button role="tab" id="pestana-cuadra" type="button" aria-controls="panel-cuadra" aria-selected="false" tabindex="-1" class="nav-tab"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg><span>Factura</span></button></div></nav>
     <p class="frescura" id="frescura"></p>
   </div>
 </header>
 
-<main class="contenedor">
+<main class="contenedor" id="contenido">
 
-  <p id="aviso" class="aviso" hidden role="alert"></p>
+  <a class="skip" href="#contenido">Saltar al contenido</a><p id="aviso" class="aviso" hidden role="alert"></p>
 
-  <!-- 0 · Ahora -->
+  <div class="preview-strip" id="barraEjemplo" hidden><span>DEMO</span><p>Datos ficticios · sin conexiones</p><button id="demoToggle" class="btn" type="button">Probar con datos de ejemplo</button></div><!-- 0 · Ahora -->
   <div class="panel panel-ahora" id="panel-ahora" role="tabpanel" aria-labelledby="pestana-ahora" tabindex="0">
-   <div class="ahora">
+   <header class="view-head"><p class="eyebrow">TU ENERGÍA</p><h2>¿Ahora o más tarde?</h2><p>Sol y batería para decidir cuándo te conviene consumir.</p></header><div class="ahora">
 
-    <section class="instrumento" aria-label="Instrumento solar" data-fase="dia">
-      <p class="ojo ojo-instr"><span id="ojoDia"></span><span class="ojo-hora" id="ojoHora"></span><span class="ojo-der" id="ojoEscala"></span></p>
+    <div class="aparatos" id="aparatos" role="radiogroup" aria-label="¿Qué quieres hacer?"></div>
 
-      <figure class="arco" id="arco" tabindex="0" aria-describedby="ayudaArco" data-estado="cargando">
-        <svg role="img" aria-labelledby="arcoResumen" viewBox="0 -22 400 242"></svg>
-        <div class="arco-rotulos" aria-hidden="true"></div>
-        <div class="cuenco" id="cuenco">
+      <div class="cuenco" id="cuenco">
           <section class="semaforo" id="semaforo" role="status" aria-live="polite">
             <div class="luz" id="luzSemaforo" data-estado=""><span id="formaSemaforo" aria-hidden="true"></span></div>
             <p class="cuenco-ojo" id="cuencoOjo"></p>
@@ -106,7 +82,16 @@
             <p class="proxima" id="proximaVentana" hidden></p>
           </section>
           <div class="cuenco-franja" id="cuencoFranja" hidden></div>
-        </div>
+        <p id="recomendacionCorta" class="recomendacion-motivo"></p></div>
+        <section class="live-card" aria-label="Estado de la instalación"><h3>Tu casa ahora</h3><dl class="lecturas" id="cifrasVivo"></dl>
+        <p class="lecturas-nota" id="lecturasNota" hidden></p>
+        <p class="aviso-linea" id="avisoVivo" hidden></p>
+        </section><details class="fold forecast-fold" id="previsionDiaria"><summary>Previsión solar y próximas 24 horas</summary><section class="instrumento" aria-label="Instrumento solar" data-fase="dia">
+      <h3 class="widget-title">Recorrido del sol</h3><p class="ojo ojo-instr"><span id="ojoDia"></span><span class="ojo-hora" id="ojoHora"></span><span class="ojo-der" id="ojoEscala"></span></p>
+
+      <figure class="arco" id="arco" tabindex="0" aria-describedby="ayudaArco" data-estado="cargando">
+        <svg role="img" aria-labelledby="arcoResumen" viewBox="0 -22 400 242"></svg>
+        <div class="arco-rotulos" aria-hidden="true"></div>
         <figcaption class="oculto" id="arcoResumen">Calculando…</figcaption>
         <p class="oculto" id="ayudaArco">Usa las flechas izquierda y derecha para recorrer las horas y Escape para volver.</p>
         <p class="oculto" id="arcoAnuncio" aria-live="polite"></p>
@@ -115,8 +100,6 @@
       <div class="suelo">
         <div class="extremos"><p id="extDesde"></p><p class="ext-muesca" id="extMuesca"></p><p class="ext-hasta" id="extHasta"></p></div>
         <p class="arco-nota" id="arcoNota" hidden></p>
-        <dl class="lecturas" id="cifrasVivo"></dl>
-        <p class="lecturas-nota" id="lecturasNota" hidden></p>
         <div class="regla" id="regla" role="img" aria-label="Batería">
           <div class="regla-pista"><i class="r-relleno"></i><i class="r-min"></i><i class="r-rec"></i><i class="r-fin"></i></div>
           <div class="regla-escala" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100 %</span></div>
@@ -129,7 +112,6 @@
           <p class="aviso-reserva" id="avisoReserva" hidden><svg class="i" aria-hidden="true" focusable="false"><use href="#i-bateria"></use></svg>Guarda batería: evita consumos grandes hasta que vuelva el sol.</p>
         </section>
 
-        <p class="aviso-linea" id="avisoVivo" hidden></p>
         <div class="aviso-linea" id="aprendiendo" hidden>
           <p>Estoy aprendiendo tu producción solar, tu consumo y tu batería. Mientras tanto, las previsiones valen menos.</p>
           <p id="textoAprendiendo"></p>
@@ -144,9 +126,6 @@
     </section>
 
     <section class="decision" aria-label="Qué hacer ahora">
-      <h2 class="seccion"><span class="num">01</span>¿Qué vas a poner?</h2>
-      <div class="aparatos" id="aparatos" role="radiogroup" aria-label="¿Qué quieres hacer?"></div>
-
       <section id="ventanas">
         <h2 class="seccion"><span class="num">02</span><span id="tituloVentanas">Mejor momento</span></h2>
         <ol class="ventanas" id="listaVentanas"></ol>
@@ -164,64 +143,170 @@
         <p class="ayuda" id="confianza"></p>
       </section>
 
-      <section class="plegable fila-ajustes">
-        <details>
-          <summary>Ajustes del asesor</summary>
-          <form id="formAsesor" class="campos">
-            <label>Latitud <input type="text" inputmode="decimal" id="ajLat" placeholder="40.42"></label>
-            <label>Longitud <input type="text" inputmode="decimal" id="ajLon" placeholder="-3.70"></label>
-            <p class="ayuda">Solo se usa para pedir la previsión a Open-Meteo, redondeada a dos decimales (≈ 1 km).
-              <button class="btn" type="button" id="usarUbicacion">Usar mi ubicación</button> <span id="estadoUbicacion"></span></p>
-            <label>Potencia pico de las placas (kWp, opcional) <input type="number" step="0.1" min="0" id="ajKwp"></label>
-            <label>Potencia contratada (kW) <input type="number" step="0.1" min="0" id="ajPotencia"></label>
-            <label>Batería útil (kWh) <input type="number" step="0.1" min="0" id="ajCapacidad"></label>
-            <label>Reserva mínima del inversor (%) <input type="number" step="1" min="0" max="100" id="ajSocMinimo"></label>
-            <label>Rendimiento de ida y vuelta (%, estimado) <input type="number" step="1" min="50" max="100" id="ajRendimiento"></label>
-            <label>Energía punta P1 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP1"></label>
-            <label>Energía llano P2 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP2"></label>
-            <label>Energía valle P3 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP3"></label>
-            <label>Excedentes (€/kWh) <input type="number" step="0.0001" min="0" id="ajExcedentes"></label>
-            <label class="check"><input type="checkbox" id="ajIndexada"> Tarifa indexada: precio de cada hora según el mercado (REE)</label>
-            <label>Suplemento sobre el mercado (€/kWh) <input type="number" step="0.001" min="0" id="ajSuplemento"></label>
-            <p class="ayuda">Precios sin impuestos; el asesor suma el impuesto eléctrico y el IVA. Con la tarifa indexada,
-              los precios por periodo solo se usan para las horas que REE aún no ha publicado.</p>
-            <div class="tabla-envoltorio ancho">
-              <table class="tabla" id="tablaAparatos">
-                <thead><tr><th>Aparato</th><th class="numero">kWh por uso</th><th class="numero">Duración (h)</th><th class="numero">Pico (W)</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-            <div class="tabla-envoltorio ancho">
-              <h3>Siempre enchufados (medido con la casa vacía, agosto)</h3>
-              <table class="tabla" id="tablaFijos">
-                <thead><tr><th>Aparato</th><th>Qué se ve en la curva</th><th class="numero">Al día</th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </form>
-          <h3>Dato en vivo de Solarman</h3>
-          <p class="ayuda">
-            Entra en el portal de Solarman, abre las herramientas de desarrollador → Almacenamiento → Cookies y copia el valor
-            que empieza por <b>eyJ</b> y caduca dentro de unos seis meses. Va solo a tu Worker, que renueva la sesión por su cuenta.
-          </p>
-          <div class="opciones">
-            <label>Token <input type="password" id="tokenSolarman" autocomplete="off" spellcheck="false"></label>
-            <button class="btn primario" type="button" id="vincularSolarman">Vincular</button>
-            <span class="estado" id="estadoVincular"></span>
-          </div>
-        </details>
-      </section>
+
     </section>
 
-   </div>
+   </details></div>
+  <details class="fold" id="informePlegado"><summary>Informe diario</summary><div class="panel" id="panel-informe" role="region" tabindex="0" aria-label="Informe diario">
+    <section class="informe">
+      <h2>Informe diario</h2>
+      <p class="ayuda">Cada día a las 08:30 (hora de Madrid) el servidor resume ayer con los datos de SolarMAN que guarda y prepara una recomendación para hoy. Son estimaciones de SolarMAN, no el contador oficial ni Datadis (Datadis se consulta desde Fuentes en Factura). El objetivo es pagar menos por lo mismo, no consumir menos a toda costa.</p>
+      <nav class="informe-indice" id="informeIndice" aria-label="Informes guardados"></nav>
+      <article class="informe-vista" id="informeVista" aria-live="polite" tabindex="-1"><p class="ayuda">Abre «Informe diario» para cargar el último.</p></article>
+    </section>
+
+    <section class="informe informe-config" id="informeAjustes" hidden>
+      <h2>Configurar el informe</h2>
+      <p class="aviso">Al guardar, el servidor (el mismo Worker de la nube) almacena solo esta configuración mínima: ubicación aproximada, tarifa con su vigencia y fuente, y tu suscripción de notificaciones. Los informes generados se guardan allí. No se guardan contraseñas de Datadis, facturas ni la clave maestra; el histórico cifrado no se toca.</p>
+      <div class="campos">
+        <label class="check"><input type="checkbox" id="informeConsentimiento"> Acepto guardar esta configuración mínima en el servidor</label>
+        <label class="check"><input type="checkbox" id="informeActivo"> Generar el informe diario</label>
+        <label class="check"><input type="checkbox" id="informePushActivo"> Avisarme con una notificación</label>
+      </div>
+      <fieldset class="campos campos-fila">
+        <legend>Ubicación aproximada (para la previsión del tiempo; se redondea a 2 decimales)</legend>
+        <label>Latitud <input type="text" inputmode="decimal" id="informeLat" autocomplete="off"></label>
+        <label>Longitud <input type="text" inputmode="decimal" id="informeLon" autocomplete="off"></label>
+        <button class="btn" type="button" id="informeUsarUbicacion">Usar mi ubicación</button>
+      </fieldset>
+      <fieldset class="campos campos-fila">
+        <legend>Tarifa vigente (sin ella no se calculan euros)</legend>
+        <label>Tipo
+          <select id="informeTipo">
+            <option value="">Sin tarifa (no se calculan euros)</option>
+            <option value="plana">Precio único</option>
+            <option value="periodos">Por periodos P1/P2/P3</option>
+            <option value="indexada_ree">Octopus Flexi: REE + componentes estimados</option>
+            <option value="indexada">Indexada: medias históricas manuales</option>
+          </select>
+        </label>
+        <div class="campos campos-fila" id="informeCampoTarifa" hidden>
+          <label>Vale desde <input type="date" id="informeDesde"></label>
+          <label>Hasta (vacío = sin fin) <input type="date" id="informeHasta"></label>
+          <label>Fuente del precio <input type="text" id="informeFuente" maxlength="120" placeholder="p. ej. factura de octubre"></label>
+        </div>
+        <div class="campos campos-fila" id="informeCampoPlana" hidden>
+          <label>Precio de la energía (€/kWh, sin impuestos) <input type="text" inputmode="decimal" id="informePrecio"></label>
+        </div>
+        <div class="campos campos-fila" id="informeCampoIndexada" hidden>
+          <label class="check"><input type="checkbox" id="informeAcepta"> Acepto un coste estimado, no el precio final verificado de mi contrato</label>
+        </div>
+        <div class="campos campos-fila" id="informeCampoMercado" hidden>
+          <p class="ayuda">Los precios del mercado se consultan automáticamente en REE. Estos componentes iniciales son orientativos, inferidos de facturas de septiembre de 2026; revísalos si cambia tu contrato. Importes sin impuestos.</p>
+          <label>Suplemento (€/kWh) <input type="text" inputmode="decimal" id="informeSuplemento" value="0.05"></label>
+          <label>Peajes y cargos P1 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP1" value="0.097"></label>
+          <label>Peajes y cargos P2 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP2" value="0.029"></label>
+          <label>Peajes y cargos P3 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP3" value="0.003"></label>
+        </div>
+        <div class="campos campos-fila" id="informeCampoPeriodos" hidden>
+          <label>P1 (€/kWh) <input type="text" inputmode="decimal" id="informeP1"></label>
+          <label>P2 (€/kWh) <input type="text" inputmode="decimal" id="informeP2"></label>
+          <label>P3 (€/kWh) <input type="text" inputmode="decimal" id="informeP3"></label>
+        </div>
+      </fieldset>
+      <div class="acciones">
+        <button class="btn primario" type="button" id="informeGuardar">Guardar configuración</button>
+        <button class="btn" type="button" id="informeGenerar">Generar ahora el de ayer</button>
+      </div>
+      <p class="estado" id="informeEstadoAjustes" role="status"></p>
+
+      <h3>Notificaciones en este dispositivo</h3>
+      <p class="ayuda">iPhone: hace falta iOS 16.4 o posterior. Abre esta web en Safari, pulsa Compartir › «Añadir a pantalla de inicio», abre Solar Monitor desde ese icono y pulsa Activar. La notificación es genérica («Tu informe solar está disponible») y no lleva cifras. La entrega depende del dispositivo y de la red y puede retrasarse: no está garantizada al minuto.</p>
+      <p id="informeCapacidad" role="status"></p>
+      <div class="acciones">
+        <button class="btn primario" type="button" id="informeActivarPush">Activar notificaciones</button>
+        <button class="btn" type="button" id="informeProbarPush">Enviar una prueba</button>
+        <button class="btn" type="button" id="informeQuitarPush">Desactivar en este dispositivo</button>
+      </div>
+      <p class="estado" id="informeEstadoPush" role="status"></p>
+    </section>
   </div>
 
+</details></div>
+
   <!-- 1 · Datos -->
-  <div class="panel panel-contado" id="panel-datos" role="tabpanel" aria-labelledby="pestana-datos" tabindex="0" hidden>
+  <!-- 2 · ¿Cuadra? -->
+  <div class="panel panel-contado" id="panel-cuadra" role="tabpanel" aria-labelledby="pestana-cuadra" tabindex="0" hidden>
+
+    <header class="view-head"><p class="eyebrow">FACTURACIÓN</p><h2>Revisa tu factura</h2><p>Comprueba los kWh cobrados y estima qué te costó comprarlos.</p></header><label class="soltar ranura" id="soltarFactura">
+        <input type="file" id="ficheroFactura" accept=".pdf" class="oculto" aria-label="Cargar factura PDF">
+        <span class="ranura-cabeza">Cargar factura</span><span class="ranura-cuerpo">
+          <svg class="i ranura-icono" aria-hidden="true" focusable="false"><use href="#i-datos"></use></svg>
+          <span class="ranura-texto">Arrastra un PDF o pulsa para elegirlo</span>
+        </span>
+        <span class="estado" id="estadoFactura"></span>
+      </label>
+
+
+    <section id="fotoFactura" class="factura-cards" aria-label="Resultados de la factura">
+<article class="result-card"><p class="eyebrow">LO QUE TE COBRAN</p><h3>Factura y contador</h3><p id="periodoCotejo" class="muted" hidden></p><p id="veredicto" class="veredicto regular" role="status">Carga un PDF para empezar.</p></article>
+<article class="result-card"><p class="eyebrow">LO QUE MIDE TU INSTALACIÓN</p><h3>SolarMAN y contador</h3><p id="veredictoInstalacion" class="veredicto regular" role="status">Aquí verás cómo se comparan las dos mediciones de red.</p></article></section><p class="action-row"><button type="button" class="btn" id="irContador">Añadir datos del contador</button><button type="button" class="btn" id="facturaManual">Introducir kWh a mano</button></p>
+
+    <section id="calculadoraFactura" class="coste-resumen" aria-labelledby="costeTituloFactura">
+  <header class="coste-cabecera"><div><p class="eyebrow">MISMAS FECHAS, MISMOS CONCEPTOS</p><h3 id="costeTituloFactura">Coste frente a la factura</h3></div>
+  <div class="coste-acciones"><button id="calcularFactura" type="button" class="btn">Calcular coste</button></div></header>
+  <p id="costeEstadoFactura" class="coste-estado" role="status">Aún no calculado.</p>
+  <div id="costeSalidaFactura" hidden></div></section>
+<details class="fold" id="detalleFactura"><summary>Ver cálculos y mediciones</summary><section class="bloque" id="revision" hidden>
+      <h2 class="seccion contada">Las cuentas de la factura <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span></h2>
+      <p class="ayuda">Se rehacen las operaciones extraídas del PDF. Si una cifra no cuadra, compruébala primero en el original.</p>
+      <p class="veredicto" id="veredictoRevision"></p>
+      <div class="tabla-envoltorio">
+        <table class="tabla revision" id="tablaRevision">
+          <thead><tr><th>Comprobación</th><th class="numero">Debería dar</th><th class="numero">Pone</th><th class="numero"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="lecturas"></div>
+      <div id="avisosFactura"></div>
+    </section>
+
+    <section class="bloque" id="comparacion" hidden>
+      <h2 class="seccion contada">Desglose de kWh</h2>
+      <p class="ayuda">Las cifras del PDF se pueden corregir. <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span> sale del PDF; si no se ha podido leer, escríbelo a mano.
+        <span class="fuente solarman"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg>Solarman</span> es lo que midió tu instalación en esas fechas, si cubre todo el periodo.
+      </p>
+      <p class="origen" id="origenComparacion"></p>
+      <form class="campos campos-fila" id="fechasFactura" hidden>
+        <label>Primer día facturado <input id="facturaDesde" type="date" required></label>
+        <label>Último día facturado (incluido) <input id="facturaHasta" type="date" required></label>
+        <button type="submit" class="btn">Aplicar fechas</button>
+      </form>
+      <p class="ayuda">La última columna contrasta factura y SolarMAN. El resultado frente a Datadis aparece arriba.</p>
+      <div class="tabla-envoltorio acta-envoltorio">
+        <table class="tabla acta" id="tablaFactura" role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Concepto</th><th role="columnheader" scope="col" class="numero"><span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span></th><th role="columnheader" scope="col" class="numero"><span class="fuente solarman"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg>Solarman</span></th><th role="columnheader" scope="col" class="numero">Diferencia</th><th role="columnheader" scope="col" class="regla-cabeza">Desvío</th></tr></thead>
+          <tbody role="rowgroup"></tbody>
+        </table>
+      </div>
+
+      <p class="action-row"><button type="button" class="btn" id="guardarCifrasFactura">Guardar cifras de la factura</button></p>
+      <p id="guardadoFactura" class="muted" role="status"></p>
+      <details class="crudo">
+        <summary>Ver el texto extraído del PDF</summary>
+        <pre id="textoFactura"></pre>
+      </details>
+    </section>
+
+    <section class="bloque" id="solapeContador" hidden>
+      <div class="seccion seccion-mando">
+        <h2 class="contada">El contador, hora a hora <span class="fuente datadis"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-contador"></use></svg>datadis</span></h2>
+        <label>Mes
+          <select id="mesContador"></select>
+        </label>
+      </div>
+      <div id="veredictoSolape"></div>
+      <div id="diasImposibles" hidden></div>
+      <h3>Horas con compra y vertido registrados</h3>
+      <p class="ayuda">El solape horario no demuestra simultaneidad ni un error en la factura.</p>
+      <div class="lienzo medio pozo"><canvas id="mapaSolape"></canvas></div>
+    </section>
+
+  </details><details class="fold" id="fuentesPlegado"><summary>Fuentes y carga de datos</summary><div class="panel panel-contado" id="panel-datos">
 
     <section class="cargas" aria-label="Ficheros del mes">
       <label class="soltar ranura" id="soltarDatos">
-        <input type="file" id="ficheroDatos" accept=".xlsx" class="oculto">
+        <input type="file" id="ficheroDatos" accept=".xlsx" class="oculto" aria-label="Importar archivo SolarMAN">
         <span class="ranura-cabeza"><span class="num">01</span>Datos del datalogger</span>
         <span class="ranura-cuerpo">
           <svg class="i ranura-icono" aria-hidden="true" focusable="false"><use href="#i-datos"></use></svg>
@@ -229,16 +314,7 @@
         </span>
         <span class="estado" id="estadoDatos"></span>
       </label>
-      <label class="soltar ranura" id="soltarFactura">
-        <input type="file" id="ficheroFactura" accept=".pdf" class="oculto">
-        <span class="ranura-cabeza"><span class="num">02</span>Factura de la luz<span class="ranura-nota">opcional</span></span>
-        <span class="ranura-cuerpo">
-          <svg class="i ranura-icono" aria-hidden="true" focusable="false"><use href="#i-datos"></use></svg>
-          <span class="ranura-texto">Arrastra aquí el <b>.pdf</b> del mismo mes</span>
-        </span>
-        <span class="estado" id="estadoFactura"></span>
-      </label>
-    </section>
+      </section>
 
     <section class="bloque" id="desdeSolarman" hidden>
       <h2 class="seccion contada">Desde Solarman</h2>
@@ -307,84 +383,117 @@
 
   </div>
 
-  <!-- 2 · ¿Cuadra? -->
-  <div class="panel panel-contado" id="panel-cuadra" role="tabpanel" aria-labelledby="pestana-cuadra" tabindex="0" hidden>
+  </details></div>
 
-    <p class="vacio">Carga el .xlsx del datalogger en <b>Datos</b> y aquí verás si la factura cuadra.</p>
+  <!-- 3 · Mes a mes -->
+  <!-- 4 · Día a día -->
+  <section id="panel-consumo" class="panel" role="tabpanel" aria-labelledby="pestana-consumo" tabindex="0" hidden>
+<header class="view-head"><p class="eyebrow">HISTÓRICO</p><h2>Tu consumo</h2><p>Separa lo que gastas en casa de lo que compras a la red.</p></header>
+<div class="consumo-barra"><div class="segmentos" role="group" aria-label="Periodo de consumo"><button type="button" id="pestana-dia" aria-pressed="true" aria-controls="panel-dia">Día</button><button type="button" id="pestana-meses" aria-pressed="false" aria-controls="panel-meses">Mes</button></div><button id="irSolar" class="btn" type="button">Importar SolarMAN</button></div><div class="panel" id="panel-dia" hidden>
+<section id="calculadoraDia" class="coste-resumen" aria-labelledby="costeTituloDia">
+  <header class="coste-cabecera"><div><p class="eyebrow">EUROS Y ENERGÍA</p><h3 id="costeTituloDia">Coste del día</h3></div>
+  <div class="coste-acciones"><label>Fecha <input id="costeFechaDia" type="date" required></label><button id="calcularDia" type="button" class="btn">Calcular coste</button></div></header>
+  <p id="costeEstadoDia" class="coste-estado" role="status">Aún no calculado.</p>
+  <div id="costeSalidaDia" hidden></div></section>
 
-    <p class="leyenda-fuentes">
-      De dónde sale cada dato:
-      <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span> el PDF ·
-      <span class="fuente solarman"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg>Solarman</span> lo que midió tu instalación (Excel o «Desde Solarman») ·
-      <span class="fuente datadis"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-contador"></use></svg>datadis</span> la curva hora a hora del contador
-    </p>
+    <p class="vacio">Importa un Excel de SolarMAN para ver el detalle de cada día.<b>Datos</b> y aquí podrás bucear día por día.</p>
 
     <section class="lectura-mes" id="resumen" hidden>
       <p class="origen" id="origenResumen"></p>
       <div class="lectura-cifras" id="fichas"></div>
     </section>
 
-    <section class="bloque" id="comparacion" hidden>
-      <h2 class="seccion contada">Factura frente a tu instalación</h2>
-      <p class="ayuda">
-        <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span> sale del PDF; si no se ha podido leer, escríbelo a mano.
-        <span class="fuente solarman"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg>Solarman</span> es lo que midió tu instalación en ese mes.
-      </p>
-      <p class="origen" id="origenComparacion"></p>
-      <p class="ayuda">La tabla muestra diferencias orientativas con Solarman, no pruebas de un cobro incorrecto. La factura se valida contra Datadis solo cuando hay horas reales de todo su periodo.</p>
-      <div class="tabla-envoltorio acta-envoltorio">
-        <table class="tabla acta" id="tablaFactura" role="table">
-          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Concepto</th><th role="columnheader" scope="col" class="numero"><span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span></th><th role="columnheader" scope="col" class="numero"><span class="fuente solarman"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sol"></use></svg>Solarman</span></th><th role="columnheader" scope="col" class="numero">Diferencia</th><th role="columnheader" scope="col" class="regla-cabeza">Desvío</th></tr></thead>
-          <tbody role="rowgroup"></tbody>
-        </table>
-      </div>
-      <p class="veredicto" id="veredicto"></p>
-      <details class="crudo">
-        <summary>Ver el texto extraído del PDF</summary>
-        <pre id="textoFactura"></pre>
-      </details>
-    </section>
+    <section id="graficas" hidden>
 
-    <section class="bloque" id="revision" hidden>
-      <h2 class="seccion contada">Las cuentas de la factura <span class="fuente factura"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-documento"></use></svg>Factura</span></h2>
-      <p class="ayuda">Solo con los números del PDF: se rehacen sus operaciones, sin compararlas con tu instalación. Si algo no cuadra, es un error de facturación.</p>
-      <p class="veredicto" id="veredictoRevision"></p>
-      <div class="tabla-envoltorio">
-        <table class="tabla revision" id="tablaRevision">
-          <thead><tr><th>Comprobación</th><th class="numero">Debería dar</th><th class="numero">Pone</th><th class="numero"></th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div id="lecturas"></div>
-      <div id="avisosFactura"></div>
-    </section>
+      <!-- Apertura: el día seleccionado en sus cifras registradas (§5.5) -->
+      <header class="apertura" id="aperturaDia">
+        <div class="apertura-cabeza">
+          <p class="ojo" id="fechaDia"></p>
+          <div class="vista-dia" role="group" aria-label="Vista del día">
+            <button type="button" id="vistaRelato" aria-pressed="false">Relato</button>
+            <button type="button" id="vistaCompacta" aria-pressed="true">Compacta</button>
+          </div>
+        </div>
+        <div class="apertura-cuerpo">
+          <div class="apertura-texto">
+            <h2 class="apertura-titular" id="titularDia"></h2>
+            <p class="apertura-sub" id="subtitularDia"></p>
+          </div>
+          <svg class="firma" id="firmaDia" viewBox="0 0 200 112" aria-hidden="true" focusable="false"></svg>
+        </div>
+        <dl class="apertura-cifras" id="cifrasDia"></dl>
+        <p class="apertura-pie">
+          <span class="desliza" id="pistaDesliza"><span class="flecha" aria-hidden="true"></span>Desliza para recorrer el día</span>
+          <button type="button" class="saltar" id="saltarRelato">Saltar el relato</button>
+        </p>
+      </header>
 
-    <section class="bloque" id="solapeContador" hidden>
+      <p class="aviso-linea" id="avisoRelato" hidden></p>
+
+      <!-- El relato: escenario fijo y pasos que pasan (§5.5.2) -->
+      <section id="relato" class="relato" data-vista="compacta" aria-labelledby="titularDia">
+        <div class="relato-escenario" id="escenarioRelato">
+          <div class="escenario-cabecera">
+            <div class="navegador-dia">
+              <button type="button" class="btn cuadrado" id="diaAnterior" aria-label="Día anterior">‹</button>
+              <select id="selectorDia" aria-label="Día"></select>
+              <button type="button" class="btn cuadrado" id="diaSiguiente" aria-label="Día siguiente">›</button>
+            </div>
+            <p class="relato-reloj"><span class="ojo" id="etiquetaReloj"></span><time id="relojRelato"></time></p>
+            <div class="relato-mandos">
+              <button type="button" class="btn cuadrado" id="pasoAnterior" aria-label="Momento anterior">‹</button>
+              <button type="button" class="btn cuadrado" id="pasoSiguiente" aria-label="Momento siguiente">›</button>
+            </div>
+          </div>
+          <div class="leyenda" id="leyendaDia"></div>
+          <div class="lienzo escenario-grafica"><canvas id="graficaDia"></canvas></div>
+          <h3 id="tituloBateria" class="escenario-rotulo">Nivel de la batería</h3>
+          <div class="lienzo escenario-bateria"><canvas id="graficaBateria"></canvas></div>
+        </div>
+        <div class="relato-texto">
+          <p class="ayuda relato-ayuda">Las áreas suman de dónde sale la energía que gasta la casa. La línea de puntos es todo lo que producen los paneles: lo que queda por encima del área amarilla se fue a la batería o a la red.</p>
+          <ol class="relato-pasos" id="pasosRelato"></ol>
+        </div>
+      </section>
+
+      <details class="fold" id="habitosPlegado"><summary>Hábitos y detalle por horas</summary><section class="dia-seccion" id="balanceDias" tabindex="-1">
+        <h2 class="seccion"><span class="num">01</span>Balance por días</h2>
+        <div class="leyenda" id="leyendaMes"></div>
+        <div class="lienzo medio"><canvas id="graficaMes"></canvas></div>
+      </section>
+
+      <section class="dia-seccion" id="seccionCalor">
+        <h2 class="seccion"><span class="num">02</span>Cuándo compras a la red</h2>
+        <p class="ayuda">Cada columna es un día y cada fila una hora: cuanto más intenso, más energía comprada.</p>
+        <div class="lienzo medio"><canvas id="graficaCalor"></canvas></div>
+      </section>
+    <section class="dia-seccion" id="cotejoContador" hidden>
       <div class="seccion seccion-mando">
-        <h2 class="contada">El contador, hora a hora <span class="fuente datadis"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-contador"></use></svg>datadis</span></h2>
+        <h2><span class="num">03</span>Tu instalación contra el contador</h2>
         <label>Mes
-          <select id="mesContador"></select>
+          <select id="mesContadorDia"></select>
         </label>
       </div>
-      <div id="veredictoSolape"></div>
-      <div id="diasImposibles" hidden></div>
-      <h3>Energía que el contador cuenta dos veces</h3>
-      <p class="ayuda">
-        Cada celda es una hora. Cuanto más roja, más energía registró el contador entrando y saliendo a la vez.
-        Un contador que compensa bien deja este mapa casi vacío, salvo al amanecer y al anochecer.
-      </p>
-      <div class="lienzo medio pozo"><canvas id="mapaSolape"></canvas></div>
+      <div class="leyenda" id="leyendaDiaria"></div>
+      <div class="lienzo medio"><canvas id="compraDiaria"></canvas></div>
+      <div class="lienzo medio"><canvas id="vertidoDiario"></canvas></div>
     </section>
 
-  </div>
+  </details></section>
 
-  <!-- 3 · Mes a mes -->
-  <div class="panel panel-contado" id="panel-meses" role="tabpanel" aria-labelledby="pestana-meses" tabindex="0" hidden>
+    </div>
 
-    <p class="vacio">Todavía no hay meses guardados. Analiza uno en <b>Datos</b> y pulsa «Guardar este mes».</p>
+  <div class="panel panel-contado" id="panel-meses" hidden>
+<section id="calculadoraMes" class="coste-resumen" aria-labelledby="costeTituloMes">
+  <header class="coste-cabecera"><div><p class="eyebrow">EUROS Y ENERGÍA</p><h3 id="costeTituloMes">Coste del mes</h3></div>
+  <div class="coste-acciones"><label>Mes <input id="costeFechaMes" type="month" required></label><button id="calcularMes" type="button" class="btn">Calcular coste</button></div></header>
+  <p id="costeEstadoMes" class="coste-estado" role="status">Aún no calculado.</p>
+  <div id="costeSalidaMes" hidden></div></section>
+
+    <p class="vacio">Todavía no hay meses guardados.<b>Datos</b> y pulsa «Guardar este mes».</p>
 
     <section class="meses" id="historico" hidden>
-      <div class="meses-cabeza">
+      <section id="consumoMes" class="result-card" hidden><div class="consumo-mes-cab"><h3>Balance del mes</h3><label>Mes <select id="mesConsumo"></select></label></div><dl class="lecturas" id="cifrasMesConsumo"></dl><p id="notaMesConsumo" class="muted"></p><div class="leyenda" id="leyendaMesConsumo"></div><div class="lienzo medio"><canvas id="graficaMesConsumo" aria-label="Consumo y compra por día" role="img"></canvas></div></section><details class="fold" id="archivoPlegado"><summary>Registro, comparación y copia de seguridad</summary><div class="meses-cabeza">
         <p class="ayuda">Un mes suelto no dice nada; el patrón de varios meses es lo que delata al que se sale.</p>
         <div class="acciones">
           <button class="btn primario" type="button" id="guardarMes">Guardar este mes</button>
@@ -432,185 +541,77 @@
         <div class="leyenda" id="leyendaHistorico"></div>
         <div class="lienzo medio"><canvas id="graficaHistorico"></canvas></div>
       </div>
-    </section>
+    </details></section>
 
   </div>
 
-  <!-- 4 · Día a día -->
-  <div class="panel" id="panel-dia" role="tabpanel" aria-labelledby="pestana-dia" tabindex="0" hidden>
-
-    <p class="vacio">Carga el .xlsx del datalogger en <b>Datos</b> y aquí podrás bucear día por día.</p>
-
-    <section id="graficas" hidden>
-
-      <!-- Apertura: el día seleccionado en sus cifras registradas (§5.5) -->
-      <header class="apertura" id="aperturaDia">
-        <div class="apertura-cabeza">
-          <p class="ojo" id="fechaDia"></p>
-          <div class="vista-dia" role="group" aria-label="Vista del día">
-            <button type="button" id="vistaRelato" aria-pressed="true">Relato</button>
-            <button type="button" id="vistaCompacta" aria-pressed="false">Compacta</button>
-          </div>
-        </div>
-        <div class="apertura-cuerpo">
-          <div class="apertura-texto">
-            <h2 class="apertura-titular" id="titularDia"></h2>
-            <p class="apertura-sub" id="subtitularDia"></p>
-          </div>
-          <svg class="firma" id="firmaDia" viewBox="0 0 200 112" aria-hidden="true" focusable="false"></svg>
-        </div>
-        <dl class="apertura-cifras" id="cifrasDia"></dl>
-        <p class="apertura-pie">
-          <span class="desliza" id="pistaDesliza"><span class="flecha" aria-hidden="true"></span>Desliza para recorrer el día</span>
-          <button type="button" class="saltar" id="saltarRelato">Saltar el relato</button>
-        </p>
-      </header>
-
-      <p class="aviso-linea" id="avisoRelato" hidden></p>
-
-      <!-- El relato: escenario fijo y pasos que pasan (§5.5.2) -->
-      <section id="relato" class="relato" data-vista="relato" aria-labelledby="titularDia">
-        <div class="relato-escenario" id="escenarioRelato">
-          <div class="escenario-cabecera">
-            <div class="navegador-dia">
-              <button type="button" class="btn cuadrado" id="diaAnterior" aria-label="Día anterior">‹</button>
-              <select id="selectorDia" aria-label="Día"></select>
-              <button type="button" class="btn cuadrado" id="diaSiguiente" aria-label="Día siguiente">›</button>
-            </div>
-            <p class="relato-reloj"><span class="ojo" id="etiquetaReloj"></span><time id="relojRelato"></time></p>
-            <div class="relato-mandos">
-              <button type="button" class="btn cuadrado" id="pasoAnterior" aria-label="Momento anterior">‹</button>
-              <button type="button" class="btn cuadrado" id="pasoSiguiente" aria-label="Momento siguiente">›</button>
-            </div>
-          </div>
-          <div class="leyenda" id="leyendaDia"></div>
-          <div class="lienzo escenario-grafica"><canvas id="graficaDia"></canvas></div>
-          <h3 id="tituloBateria" class="escenario-rotulo">Nivel de la batería</h3>
-          <div class="lienzo escenario-bateria"><canvas id="graficaBateria"></canvas></div>
-        </div>
-        <div class="relato-texto">
-          <p class="ayuda relato-ayuda">Las áreas suman de dónde sale la energía que gasta la casa. La línea de puntos es todo lo que producen los paneles: lo que queda por encima del área amarilla se fue a la batería o a la red.</p>
-          <ol class="relato-pasos" id="pasosRelato"></ol>
-        </div>
-      </section>
-
-      <section class="dia-seccion" id="balanceDias" tabindex="-1">
-        <h2 class="seccion"><span class="num">01</span>Balance por días</h2>
-        <div class="leyenda" id="leyendaMes"></div>
-        <div class="lienzo medio"><canvas id="graficaMes"></canvas></div>
-      </section>
-
-      <section class="dia-seccion" id="seccionCalor">
-        <h2 class="seccion"><span class="num">02</span>Cuándo compras a la red</h2>
-        <p class="ayuda">Cada columna es un día y cada fila una hora: cuanto más intenso, más energía comprada.</p>
-        <div class="lienzo medio"><canvas id="graficaCalor"></canvas></div>
-      </section>
-    </section>
-
-    <section class="dia-seccion" id="cotejoContador" hidden>
-      <div class="seccion seccion-mando">
-        <h2><span class="num">03</span>Tu instalación contra el contador</h2>
-        <label>Mes
-          <select id="mesContadorDia"></select>
-        </label>
-      </div>
-      <div class="leyenda" id="leyendaDiaria"></div>
-      <div class="lienzo medio"><canvas id="compraDiaria"></canvas></div>
-      <div class="lienzo medio"><canvas id="vertidoDiario"></canvas></div>
-    </section>
-
-  </div>
-
-  <!-- 5 · Informe diario -->
-  <div class="panel" id="panel-informe" role="tabpanel" aria-labelledby="pestana-informe" tabindex="0" hidden>
-    <section class="informe">
-      <h2>Informe diario</h2>
-      <p class="ayuda">Cada día a las 08:30 (hora de Madrid) el servidor resume ayer con los datos de SolarMAN que guarda y prepara una recomendación para hoy. Son estimaciones de SolarMAN, no el contador oficial ni Datadis (el Excel de Datadis se sigue cargando a mano en Datos). El objetivo es pagar menos por lo mismo, no consumir menos a toda costa.</p>
-      <nav class="informe-indice" id="informeIndice" aria-label="Informes guardados"></nav>
-      <article class="informe-vista" id="informeVista" aria-live="polite" tabindex="-1"><p class="ayuda">Abre esta pestaña para cargar el último informe.</p></article>
-    </section>
-
-    <section class="informe" id="informeAjustes" hidden>
-      <h2>Configurar el informe</h2>
-      <p class="aviso">Al guardar, el servidor (el mismo Worker de la nube) almacena solo esta configuración mínima: ubicación aproximada, tarifa con su vigencia y fuente, y tu suscripción de notificaciones. Los informes generados se guardan allí. No se guardan contraseñas de Datadis, facturas ni la clave maestra; el histórico cifrado no se toca.</p>
-      <div class="campos">
-        <label class="check"><input type="checkbox" id="informeConsentimiento"> Acepto guardar esta configuración mínima en el servidor</label>
-        <label class="check"><input type="checkbox" id="informeActivo"> Generar el informe diario</label>
-        <label class="check"><input type="checkbox" id="informePushActivo"> Avisarme con una notificación</label>
-      </div>
-      <fieldset class="campos campos-fila">
-        <legend>Ubicación aproximada (para la previsión del tiempo; se redondea a 2 decimales)</legend>
-        <label>Latitud <input type="text" inputmode="decimal" id="informeLat" autocomplete="off"></label>
-        <label>Longitud <input type="text" inputmode="decimal" id="informeLon" autocomplete="off"></label>
-        <button class="btn" type="button" id="informeUsarUbicacion">Usar mi ubicación</button>
-      </fieldset>
-      <fieldset class="campos campos-fila">
-        <legend>Tarifa vigente (sin ella no se calculan euros)</legend>
-        <label>Tipo
-          <select id="informeTipo">
-            <option value="">Sin tarifa (no se calculan euros)</option>
-            <option value="plana">Precio único</option>
-            <option value="periodos">Por periodos P1/P2/P3</option>
-            <option value="indexada_ree">Octopus Flexi: REE + componentes estimados</option>
-            <option value="indexada">Indexada: medias históricas manuales</option>
-          </select>
-        </label>
-        <div class="campos campos-fila" id="informeCampoTarifa" hidden>
-          <label>Vale desde <input type="date" id="informeDesde"></label>
-          <label>Hasta (vacío = sin fin) <input type="date" id="informeHasta"></label>
-          <label>Fuente del precio <input type="text" id="informeFuente" maxlength="120" placeholder="p. ej. factura de octubre"></label>
-        </div>
-        <div class="campos campos-fila" id="informeCampoPlana" hidden>
-          <label>Precio de la energía (€/kWh, sin impuestos) <input type="text" inputmode="decimal" id="informePrecio"></label>
-        </div>
-        <div class="campos campos-fila" id="informeCampoIndexada" hidden>
-          <label class="check"><input type="checkbox" id="informeAcepta"> Acepto un coste estimado, no el precio final verificado de mi contrato</label>
-        </div>
-        <div class="campos campos-fila" id="informeCampoMercado" hidden>
-          <p class="ayuda">Los precios del mercado se consultan automáticamente en REE. Estos componentes iniciales son orientativos, inferidos de facturas de septiembre de 2026; revísalos si cambia tu contrato. Importes sin impuestos.</p>
-          <label>Suplemento (€/kWh) <input type="text" inputmode="decimal" id="informeSuplemento" value="0.05"></label>
-          <label>Peajes y cargos P1 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP1" value="0.097"></label>
-          <label>Peajes y cargos P2 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP2" value="0.029"></label>
-          <label>Peajes y cargos P3 (€/kWh) <input type="text" inputmode="decimal" id="informePeajeP3" value="0.003"></label>
-        </div>
-        <div class="campos campos-fila" id="informeCampoPeriodos" hidden>
-          <label>P1 (€/kWh) <input type="text" inputmode="decimal" id="informeP1"></label>
-          <label>P2 (€/kWh) <input type="text" inputmode="decimal" id="informeP2"></label>
-          <label>P3 (€/kWh) <input type="text" inputmode="decimal" id="informeP3"></label>
-        </div>
-      </fieldset>
-      <div class="acciones">
-        <button class="btn primario" type="button" id="informeGuardar">Guardar configuración</button>
-        <button class="btn" type="button" id="informeGenerar">Generar ahora el de ayer</button>
-      </div>
-      <p class="estado" id="informeEstadoAjustes" role="status"></p>
-
-      <h3>Notificaciones en este dispositivo</h3>
-      <p class="ayuda">iPhone: hace falta iOS 16.4 o posterior. Abre esta web en Safari, pulsa Compartir › «Añadir a pantalla de inicio», abre Solar Monitor desde ese icono y pulsa Activar. La notificación es genérica («Tu informe solar está disponible») y no lleva cifras. La entrega depende del dispositivo y de la red y puede retrasarse: no está garantizada al minuto.</p>
-      <p id="informeCapacidad" role="status"></p>
-      <div class="acciones">
-        <button class="btn primario" type="button" id="informeActivarPush">Activar notificaciones</button>
-        <button class="btn" type="button" id="informeProbarPush">Enviar una prueba</button>
-        <button class="btn" type="button" id="informeQuitarPush">Desactivar en este dispositivo</button>
-      </div>
-      <p class="estado" id="informeEstadoPush" role="status"></p>
-    </section>
-  </div>
-
-</main>
+  </section><!-- 5 · Informe diario -->
+  </main>
 
 <dialog id="ajustes" class="dialogo">
   <form method="dialog" class="cerrar-dialogo">
     <button class="btn cuadrado" aria-label="Cerrar"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cerrar"></use></svg></button>
   </form>
-  <h2>Sincronizar entre dispositivos <span id="estadoNube" class="pastilla">sin configurar</span></h2>
+  <header class="view-head ajustes-head"><p class="eyebrow">PREFERENCIAS</p><h2>Ajustes</h2><p>Conexiones, tarifa e instalación.</p></header><details class="fold">
+          <summary>Instalación, tarifa y conexión SolarMAN</summary>
+          <form id="formAsesor" class="campos">
+            <label>Latitud <input type="text" inputmode="decimal" id="ajLat" placeholder="40.42"></label>
+            <label>Longitud <input type="text" inputmode="decimal" id="ajLon" placeholder="-3.70"></label>
+            <p class="ayuda">Solo se usa para pedir la previsión a Open-Meteo, redondeada a dos decimales (≈ 1 km).
+              <button class="btn" type="button" id="usarUbicacion">Usar mi ubicación</button> <span id="estadoUbicacion"></span></p>
+            <label>Potencia pico de las placas (kWp, opcional) <input type="number" step="0.1" min="0" id="ajKwp"></label>
+            <label>Potencia contratada (kW) <input type="number" step="0.1" min="0" id="ajPotencia"></label>
+            <label>Batería útil (kWh) <input type="number" step="0.1" min="0" id="ajCapacidad"></label>
+            <label>Reserva mínima del inversor (%) <input type="number" step="1" min="0" max="100" id="ajSocMinimo"></label>
+            <label>Rendimiento de ida y vuelta (%, estimado) <input type="number" step="1" min="50" max="100" id="ajRendimiento"></label>
+            <label>Energía punta P1 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP1"></label>
+            <label>Energía llano P2 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP2"></label>
+            <label>Energía valle P3 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP3"></label>
+            <label>Excedentes (€/kWh) <input type="number" step="0.0001" min="0" id="ajExcedentes"></label>
+            <label class="check"><input type="checkbox" id="ajIndexada"> Tarifa indexada: precio de cada hora según el mercado (REE)</label>
+            <label>Suplemento sobre el mercado (€/kWh) <input type="number" step="0.001" min="0" id="ajSuplemento"></label>
+            <div class="campos campos-fila" id="costeTarifaAjustes">
+              <label>Peajes y cargos P1 (€/kWh) <input type="number" step="0.0001" min="0" id="ajPeajeP1"></label>
+              <label>Peajes y cargos P2 (€/kWh) <input type="number" step="0.0001" min="0" id="ajPeajeP2"></label>
+              <label>Peajes y cargos P3 (€/kWh) <input type="number" step="0.0001" min="0" id="ajPeajeP3"></label>
+              <label>Impuesto eléctrico (%) <input type="number" step="0.00001" min="0" max="100" id="ajImpuesto"></label>
+              <label>IVA (%) <input type="number" step="0.01" min="0" max="100" id="ajIva"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="ajExcedentesConfirmados"> Usar el precio de excedentes para estimar el abono bruto</label>
+            <p class="ayuda">Esta tarifa orientativa se usa en Hoy, Consumo y Factura. Para periodos pasados, revisa que los valores correspondan a esas fechas. En Hoy, las horas cuyo precio todavía no se ha publicado usan las medias por periodo; en los informes históricos no se rellenan. Los informes automáticos mantienen sus propios ajustes de vigencia.</p>
+            <div class="tabla-envoltorio ancho">
+              <table class="tabla" id="tablaAparatos">
+                <thead><tr><th>Aparato</th><th class="numero">kWh por uso</th><th class="numero">Duración (h)</th><th class="numero">Pico (W)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="tabla-envoltorio ancho">
+              <h3>Siempre enchufados (medido con la casa vacía, agosto)</h3>
+              <table class="tabla" id="tablaFijos">
+                <thead><tr><th>Aparato</th><th>Qué se ve en la curva</th><th class="numero">Al día</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </form>
+          <h3>Dato en vivo de Solarman</h3>
+          <p class="ayuda">
+            Entra en el portal de Solarman, abre las herramientas de desarrollador → Almacenamiento → Cookies y copia el valor
+            que empieza por <b>eyJ</b> y caduca dentro de unos seis meses. Va solo a tu Worker, que renueva la sesión por su cuenta.
+          </p>
+          <div class="opciones">
+            <label>Token <input type="password" id="tokenSolarman" autocomplete="off" spellcheck="false"></label>
+            <button class="btn primario" type="button" id="vincularSolarman">Vincular</button>
+            <span class="estado" id="estadoVincular"></span>
+          </div>
+        </details>
+      <p class="action-row"><button id="ajustesContador" class="btn" type="button">Datos y conexión Datadis</button><button id="ajustesInforme" class="btn" type="button">Informe y avisos</button><button id="abrirDemo" class="btn" type="button">Ver ejemplo sin datos reales</button></p><details class="fold" id="nubePlegada"><summary>Copia cifrada y sincronización</summary><h2>Sincronizar entre dispositivos <span id="estadoNube" class="pastilla">sin configurar</span></h2>
   <p class="ayuda">Tu navegador cifra el histórico antes de subirlo. En la nube solo queda un texto ilegible: la clave no sale nunca de aquí. Pega la misma clave maestra en cada dispositivo.</p>
   <div class="campos">
     <label>Dirección del Worker
       <input type="url" id="urlNube" placeholder="https://solar-monitor-nube.tu-cuenta.workers.dev" autocomplete="off" spellcheck="false">
     </label>
     <label>Clave maestra
-      <input type="text" id="claveNube" placeholder="pega aquí la clave" autocomplete="off" spellcheck="false">
+      <input type="password" id="claveNube" placeholder="pega aquí la clave" autocomplete="off" spellcheck="false">
     </label>
   </div>
   <div class="acciones">
@@ -619,7 +620,7 @@
     <button class="btn" type="button" id="bajarNube">Traer de la nube</button>
   </div>
   <p class="aviso">Si pierdes la clave maestra, lo que haya en la nube no se puede recuperar. Guárdala en tu gestor de contraseñas y conserva también la copia en fichero.</p>
-</dialog>
+</details></dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>

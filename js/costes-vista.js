@@ -1,0 +1,206 @@
+import { calcularCosteEnergia, inicioDiaMadrid } from "./coste-energia.js";
+import { claveDia } from "./datos.js";
+import { periodoFactura } from "./factura.js";
+import { crearLectorMercado, diaMadrid, mercadoFicticio } from "./precios-historicos.js";
+
+const HORA = 3600000;
+const EUR = new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"});
+const num = new Intl.NumberFormat("es-ES",{maximumFractionDigits:2});
+const fechaLarga = new Intl.DateTimeFormat("es-ES",{timeZone:"Europe/Madrid",dateStyle:"medium"});
+const horaLarga = new Intl.DateTimeFormat("es-ES",{timeZone:"Europe/Madrid",hour:"2-digit",minute:"2-digit",timeZoneName:"shortOffset"});
+const euros = (n) => Number.isFinite(n) ? EUR.format(n) : "—";
+const kwh = (n) => Number.isFinite(n) ? `${num.format(n)} kWh` : "—";
+const aproximado = (n) => Number.isFinite(n) ? `≈ ${euros(n)}` : "—";
+const precioKwh = new Intl.NumberFormat("es-ES",{minimumFractionDigits:3,maximumFractionDigits:4});
+const percent = (n) => `${num.format(n*100)} %`;
+const mueveFecha = (d,n) => new Date(Date.parse(`${d}T00:00:00Z`) + n*86400000).toISOString().slice(0,10);
+
+export function rangoCoste(tipo, valor, factura) {
+  if (tipo === "Factura") {
+    const p = periodoFactura(factura);
+    return p ? {desde:inicioDiaMadrid(claveDia(p.desde)),hasta:inicioDiaMadrid(claveDia(p.hasta))} : null;
+  }
+  if (tipo === "Dia" && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    const desde = inicioDiaMadrid(valor);
+    return desde ? {desde,hasta:inicioDiaMadrid(mueveFecha(valor,1))} : null;
+  }
+  if (tipo === "Mes" && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) {
+    const [y,m] = valor.split("-").map(Number);
+    return {desde:inicioDiaMadrid(`${valor}-01`),hasta:inicioDiaMadrid(new Date(Date.UTC(y,m,1)).toISOString().slice(0,10))};
+  }
+  return null;
+}
+
+function agruparFilas(filas, modo) {
+  const salida = new Map();
+  for (const f of filas) {
+    const instante = new Date(f.instante);
+    const clave = modo === "Dia" ? horaLarga.format(instante) : fechaLarga.format(instante);
+    if (!salida.has(clave)) salida.set(clave,{compra:null,importe:null,ausente:false});
+    const v = salida.get(clave);
+    if (Number.isFinite(f.kwhComprados)) {
+      v.compra = (v.compra ?? 0) + f.kwhComprados;
+      if (f.costeConImpuestos == null) v.ausente = true;
+      else v.importe = (v.importe ?? 0) + f.costeConImpuestos;
+    }
+  }
+  return salida;
+}
+
+const TRAMOS = [["P1","Punta"],["P2","Llano"],["P3","Valle"]];
+
+export function desgloseFactura(result,factura) {
+  const validado = result.fuente === "Datadis" && result.completo && result.precioCompleto;
+  return TRAMOS.map(([periodo,rotulo]) => {
+    const linea = factura?.importeEnergia?.[periodo];
+    // Si el PDF dibuja un tramo de 0 kWh sin importe, no hay una línea de gasto que verificar.
+    const facturaEuros = Number.isFinite(linea) ? linea : factura?.consumo?.[periodo] === 0 ? 0 : null;
+    const calculado = result.porPeriodo?.[periodo]?.costeSinImpuestos;
+    return {periodo,rotulo,facturaEuros,calculado,diferencia: validado && Number.isFinite(facturaEuros) && Number.isFinite(calculado) ? calculado-facturaEuros : null};
+  });
+}
+
+function detalleHTML(result,tipo,factura) {
+  const diario = [...agruparFilas(result.filas,tipo)].map(([nombre,f]) =>
+    `<tr><th scope="row">${nombre}</th><td class="numero">${kwh(f.compra)}</td><td class="numero">${f.ausente ? "—" : aproximado(f.importe)}</td></tr>`).join("");
+  const precioMedio = result.importeMedioSinImpuestos;
+  const filas = tipo === "Factura" ? desgloseFactura(result,factura) : [];
+  const totalComparado = filas.length && filas.every((p)=>Number.isFinite(p.diferencia)) ? filas.reduce((acc,p)=>acc+p.diferencia,0) : null;
+  return `${filas.length ? `<details class="fold coste-detalle" open><summary>Comparar energía antes de impuestos</summary>
+      <p class="ayuda">No compara el total de la factura. Las diferencias se muestran solo si Datadis y los precios cubren todo el periodo.</p>
+      <table><thead><tr><th scope="col">Tramo</th><th scope="col" class="numero">Estimado</th><th scope="col" class="numero">En PDF</th><th scope="col" class="numero">Dif.</th></tr></thead><tbody>
+      ${filas.map(({rotulo,calculado,facturaEuros,diferencia})=>`<tr><th scope="row">${rotulo}</th><td class="numero">${euros(calculado)}</td><td class="numero">${euros(facturaEuros)}</td><td class="numero">${euros(diferencia)}</td></tr>`).join("")}</tbody></table>
+      ${Number.isFinite(totalComparado) ? `<p>Estimación menos factura: <strong>${euros(totalComparado)}</strong> en energía antes de impuestos. Una diferencia no prueba un error: el modelo Flexi es orientativo.</p>` : ""}</details>` : ""}
+    ${diario ? `<details class="fold coste-detalle"><summary>${tipo==="Dia" ? "Ver por hora" : "Ver por día"}</summary><table>
+    <thead><tr><th scope="col">${tipo==="Dia" ? "Hora" : "Día"}</th><th scope="col" class="numero">Comprado</th><th scope="col" class="numero">Coste estimado</th></tr></thead>
+    <tbody>${diario}</tbody></table></details>` : ""}
+    <details class="fold coste-detalle"><summary>Cómo se calcula</summary>
+    <p>Solo energía que cruzó el contador hacia casa, incluida la compra para cargar la batería. Al descargarla no se vuelve a cobrar.</p>
+    <p>${result.metodoPrecio==="indexada" ? "Precio de mercado REE de cada hora + suplemento y peajes configurados" : "Precio configurado de cada tramo"}, más los impuestos configurados. Sin potencia, alquiler, descuentos ni saldo de la batería virtual.</p>
+    ${Number.isFinite(precioMedio) ? `<p>Precio medio ponderado de compra antes de impuestos: ${precioKwh.format(precioMedio)} €/kWh.</p>` : ""}
+    <p>El abono bruto de excedentes se muestra por separado; no aplica límites ni se resta de la factura estimada.</p></details>`;
+}
+
+function flujosBateria(serie,desde,hasta) {
+  const salida = new Map();
+  for (const rol of ["carga","descarga"]) {
+    const unidad = serie?.unidadesRol?.[rol];
+    if (!["kWh","W"].includes(unidad)) continue;
+    let valor = 0, horas = 0;
+    for (const p of serie.registros) {
+      if (!Number.isFinite(p[rol]) || p[rol] < 0 || !Number.isFinite(p.horas) || p.horas <= 0) continue;
+      const solape = Math.min(+p.instante + p.horas * HORA,+hasta) - Math.max(+p.instante,+desde);
+      if (solape <= 0) continue;
+      horas += solape/HORA;
+      valor += unidad === "kWh" ? p[rol]*solape/(p.horas*HORA) : p[rol]/1000*solape/HORA;
+    }
+    if (horas > 0) salida.set(rol,{valor,parcial:horas < (+hasta-+desde)/HORA-0.01});
+  }
+  return salida;
+}
+function pintarResultado(salida,result,tipo,factura,flujos) {
+  const tituloCoste = result.completo ? "Coste estimado" : "Coste estimado observado";
+  const kpis = [
+    [tituloCoste,aproximado(result.costeConImpuestos)],
+    ["Comprado a la red",kwh(result.kwhComprados)],
+    ["Vertido a la red",kwh(result.kwhVertidos)],
+    ["Abono bruto de excedentes",aproximado(result.abonoExcedentes)],
+  ];
+  const pico = result.mayorGasto;
+  salida.innerHTML = `<p class="muted">Solo energía comprada; no es el total de la factura.</p><dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
+    ${pico && tipo==="Dia" ? `<p class="coste-hallazgo">Mayor gasto: <strong>${horaLarga.format(new Date(pico.instante))}</strong> · ${kwh(pico.kwhComprados)} · ${aproximado(pico.costeConImpuestos)}.</p>` : ""}
+    ${flujos.size && tipo!=="Factura" ? `<p class="muted">Batería según SolarMAN · ${[...flujos].map(([rol,{valor,parcial}])=>`${rol==="carga" ? "Carga" : "Descarga"}: ${kwh(valor)}${parcial ? " observados" : ""}`).join(" · ")}. Estos flujos no se vuelven a sumar al coste de red.</p>` : ""}
+    ${result.coberturaVertido < 1 && result.kwhVertidos != null ? `<p class="muted">Vertido: ${percent(result.coberturaVertido)} del periodo observado.</p>` : ""}
+    ${detalleHTML(result,tipo,factura)}`;
+  salida.hidden = false;
+}
+
+export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}) {
+  const leerMercado = crearLectorMercado();
+  const tokens = {Dia:0,Mes:0,Factura:0};
+  const firmas = {};
+  const tipos = Object.keys(tokens);
+  const ayer = demo ? "2026-12-05" : mueveFecha(diaMadrid.format(new Date()),-1);
+  $("costeFechaDia").value = ayer;
+  $("costeFechaMes").value = ayer.slice(0,7);
+  const valor = (t) => t === "Factura" ? null : $(`costeFecha${t}`).value;
+  const mostrarEstado = (t,msg) => { $(`costeEstado${t}`).textContent = msg; };
+  function visibleTipo() {
+    if (!$("panel-cuadra").hidden) return "Factura";
+    if ($("panel-consumo").hidden) return null;
+    return $("panel-meses").hidden ? "Dia" : "Mes";
+  }
+  async function calcular(tipo, forzado=false) {
+    const ctx = contexto();
+    const r = rangoCoste(tipo,valor(tipo),ctx.factura);
+    const boton = $(`calcular${tipo}`);
+    const salida = $(`costeSalida${tipo}`);
+    const tarifa = demo ? { suplemento:.05,peajes:{P1:.097,P2:.029,P3:.003},precioExcedentes:.04,indexada:true } : leerTarifa();
+    // ID de factura no se comparte fuera del navegador; solo distingue cambios locales.
+    const firma = r ? JSON.stringify([+r.desde,+r.hasta,tarifa,ctx.revision,ctx.factura?.importeEnergia]) : null;
+    if (!forzado && firma && firmas[tipo] === firma) return;
+    firmas[tipo] = firma;
+    const turno = ++tokens[tipo];
+    boton.disabled = !r;
+    salida.hidden = true;
+    if (!r) {
+      mostrarEstado(tipo,tipo==="Factura" ? "Carga una factura o introduce sus fechas para estimar la energía." : "Selecciona un periodo válido.");
+      return;
+    }
+    const args = {...r,datadis:ctx.datadis,serie:ctx.serie,tarifa,festivos:ctx.festivos};
+    try {
+      mostrarEstado(tipo,"Comprobando lecturas y precios…");
+      let resultado = calcularCosteEnergia(args);
+      if (!demo && resultado.fuente !== "Datadis" && !resultado.completo) {
+        const serieRemota = await cargarSerie(r,ctx.serie);
+        if (serieRemota) args.serie = serieRemota;
+        resultado = calcularCosteEnergia(args);
+      }
+      if (turno !== tokens[tipo]) return;
+      if (!resultado.fuente) {
+        mostrarEstado(tipo,"Sin curva para este periodo. Carga SolarMAN o añade las lecturas del contador en Factura.");
+        return;
+      }
+      if (tarifa.indexada && resultado.kwhComprados > 0) {
+        const diasConCompra = resultado.filas.filter(f=>f.kwhComprados>0);
+        const inicio = new Date(Math.min(...diasConCompra.map(f=>+f.instante)));
+        const fin = new Date(Math.max(...diasConCompra.map(f=>+f.instante))+HORA);
+        args.mercado = demo ? mercadoFicticio(inicio,fin) : await leerMercado(inicio,fin);
+        resultado = calcularCosteEnergia(args);
+      }
+      if (turno !== tokens[tipo]) return;
+      const fuente = resultado.fuente === "Datadis" ? "Datadis · contador" : "SolarMAN · inversor";
+      const partes = [demo ? `Ejemplo ficticio · ${fuente}` : fuente,`Compra medida: ${percent(resultado.cobertura)} del periodo`];
+      if (resultado.horasEstimadas) partes.push(`${num.format(resultado.horasEstimadas)} h estimadas excluidas`);
+      if (resultado.horasSinPrecio) partes.push(`Sin importe: faltan ${resultado.horasSinPrecio} precios horarios`);
+      if (!resultado.completo && resultado.precioCompleto) partes.push("Importe parcial, sin extrapolar");
+      const etiqueta = `${fechaLarga.format(r.desde)}${tipo==="Dia" ? "" : ` a ${fechaLarga.format(new Date(+r.hasta-1))}`}`;
+      mostrarEstado(tipo,`${etiqueta} · ${partes.join(" · ")}.`);
+      pintarResultado(salida,resultado,tipo,ctx.factura,flujosBateria(args.serie,r.desde,r.hasta));
+    } catch (error) {
+      if (turno === tokens[tipo]) mostrarEstado(tipo,`No se pudo calcular. ${error.message}`);
+    }
+  }
+  for(const t of tipos) {
+    $(`calcular${t}`).addEventListener("click",()=>calcular(t,true));
+    if (t!=="Factura") $(`costeFecha${t}`).addEventListener("change",()=>{
+      $(`costeFecha${t}`).dataset.elegido="1";
+      calcular(t);
+    });
+  }
+  document.addEventListener("tarifa-configurada",()=> {
+    const t=visibleTipo();
+    if(t) calcular(t,true);
+  });
+  return {
+    refrescar:()=>{const t=visibleTipo();if(t) calcular(t);},
+    ponerDia:(clave,forzar=false)=>{
+      if (!clave || (!forzar && $("costeFechaDia").dataset.elegido)) return;
+      $("costeFechaDia").value=clave;
+      if (forzar) $("costeFechaDia").dataset.elegido="1";
+    },
+    ponerMes:(mes)=>{
+      if (mes) $("costeFechaMes").value=mes;
+    }
+  };
+}
