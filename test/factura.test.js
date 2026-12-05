@@ -2,6 +2,7 @@ process.env.TZ = "Europe/Madrid";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { interpretarFactura, revisarFactura } from "../js/factura.js";
+import { importesFacturaPdf } from "../js/factura-real.js";
 
 // Extracto de una factura de Octopus Flexi (sin datos personales).
 const OCTOPUS = `Factura de Electricidad
@@ -101,4 +102,12 @@ test("Octopus: la factura cuadra consigo misma", () => {
   assert.ok(puntos.some((p) => /Solar Wallet/.test(p.concepto)));
   assert.ok(puntos.some((p) => /compensar/.test(p.concepto)));
   assert.ok(puntos.length >= 12, `solo ${puntos.length} comprobaciones`);
+});
+
+test("la factura impresa alimenta el desglose de cargos sin exportar identificadores",()=>{
+  const doc = importesFacturaPdf(interpretarFactura(OCTOPUS));
+  assert.deepEqual(doc.cargos,{potencia:1.93,gestion:.99,bonoSocial:.2,alquiler:.21,tipoImpuesto:5.11,tipoIva:21});
+  assert.equal(doc.total,4.04);
+  assert.equal(Object.hasOwn(doc,"cups"),false);
+  assert.equal(Object.hasOwn(doc,"referencia"),false);
 });

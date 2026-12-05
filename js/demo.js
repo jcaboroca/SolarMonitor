@@ -50,7 +50,10 @@ export function datosEjemplo() {
   });
   const facturas = [{ comercializadora:"Octopus", desde:new Date(2026,10,1),hasta:new Date(2026,11,1),
     importeEnergia:{P1:10.20,P2:7.20,P3:19.90},precio:{P1:.351,P2:.272,P3:.224},
-    importeExcedentes:-7.92,energiaNeta:29.38,totalAPagar:48.31 }];
+    importeExcedentes:-7.92,precioExcedentes:.04,energiaNeta:29.38,totalAPagar:50.54,
+    diasFacturados:30,importePotencia:{P1:5.8,P2:1.6},
+    otros:{gestion:2.7,bonoSocial:.13,alquiler:.28},tipoImpuesto:5.11,baseImpuesto:36.78,
+    impuestoElectricidad:1.88,baseImponible:41.77,tipoIva:21 }];
   return { serie, curva, factura, meses, facturas };
 }
 
