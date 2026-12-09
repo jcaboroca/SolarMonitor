@@ -289,7 +289,7 @@
 .solar-v2 .forecast-fold[open] { display:block; }
 .solar-clave { color:var(--sol); font-weight:600; margin:4px 0 12px; }
 .arco-pico-solar { fill:none; stroke:var(--sol); stroke-width:4; stroke-linecap:round; }
-.solar-v2 .agenda .cinta-resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap:6px; margin:4px 0 12px; }
+.solar-v2 .agenda .cinta-resumen { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:4px 0 12px; }
 .solar-v2 .agenda-hito { min-height:48px; text-align:left; color:var(--texto); background:var(--pozo); border:1px solid var(--linea); border-radius:8px; padding:6px 9px; font:inherit; cursor:pointer; }
 .solar-v2 .agenda-hito > span { display:block; font-size:.78rem; color:var(--texto-2); }
 .solar-v2 .agenda-hito.verde { border-left:3px solid var(--bien); }
@@ -309,3 +309,4 @@
 .informe-observacion { margin:8px 0 0; }
 @media (min-width:880px) { .solar-v2 .agenda .linea { grid-template-columns:repeat(24,minmax(0,1fr)); } }
 @media (max-width:380px) { .solar-v2 .agenda .linea { grid-template-columns:repeat(8,minmax(0,1fr)); } }
+.solar-v2 .agenda-igual { grid-column:1/-1; }

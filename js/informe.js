@@ -131,7 +131,7 @@ export function htmlInforme(i) {
     .filter(([k]) => SENALES[k])
     .map(([k, c]) => `<li><span>${SENALES[k]}</span> <b>${porcentaje(c)} %</b></li>`)
     .join("");
-  const coste = i.coste?.estado === "no_disponible" ? `Coste no disponible: ${i.coste.motivo ?? ""}` : i.coste ? `${i.coste.estado === "estimado" ? "Estimación del coste" : "Coste de la energía comprada"}${i.coste.parcial ? (i.coste.minimo === false ? ", solo datos observados" : ", al menos") : ""}: ≈ ${(i.coste.euros ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2 })} € (${i.coste.aviso ?? ""})` : "";
+  const coste = i.coste?.estado === "no_disponible" ? `Coste no disponible: ${i.coste.motivo ?? ""}` : i.coste ? `${i.coste.estado === "estimado" ? "Estimación del coste" : "Coste de la energía comprada"}${i.coste.parcial ? (i.coste.minimo === false ? ", solo datos observados" : ", al menos") : ""}: ≈ ${(i.coste.euros ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2 })} €${i.coste.aviso ? ` (${i.coste.aviso})` : ""}` : "";
   const hoy = i.hoy;
   const energia = (clave) => {
     const e = i.energia?.[clave];
