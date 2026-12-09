@@ -325,7 +325,12 @@ function pintarInstrumento(m, ahora) {
   if (m.dia?.tipo === "mañana" && m.prevision.traida) escala.replaceChildren("previsión de las ", dato("prevision:traida"));
   else escala.textContent = m.escala ? (m.escala.origen === "instalacion" ? "escala de tu instalación" : "escala de este día") : "";
 
-  pintarArco($("arco"), m);
+  const pico = m.franjas.filter((f) => !f.pasada && f.angulo !== null && f.previsto?.kwh > 0)
+    .reduce((mejor, f) => !mejor || f.previsto.kwh > mejor.previsto.kwh ? f : mejor, null);
+  const sol = $("solClave");
+  sol.textContent = pico ? `Más sol previsto entre las ${hhmm(pico.inicio)} y las ${hhmm(pico.fin)}` : "";
+  sol.hidden = !pico;
+  pintarArco($("arco"), { ...m, picoSolar: pico });
   $("arcoResumen").replaceChildren(...conCifras(m.resumen.plantilla, dato));
 
   // Extremos y muesca
@@ -826,22 +831,48 @@ function pintarVentanas(decision, carga) {
   $("tituloVentanas").textContent = `Mejor momento · ${carga.nombre.toLowerCase()} (${fmt(carga.duracionH)} h)`;
 }
 
+export function hitosHorizonte(linea, solar) {
+  const validas = linea.filter((h) => Number.isFinite(h.coste));
+  const minimo = validas.reduce((a, h) => !a || h.coste < a.coste ? h : a, null);
+  const maximo = validas.reduce((a, h) => !a || h.coste > a.coste ? h : a, null);
+  const porHora = new Map(solar.map((h) => [h.inicio.getTime(), h.kwh]));
+  const pico = linea.reduce((a, h) => (porHora.get(h.inicio.getTime()) || 0) > (a ? porHora.get(a.inicio.getTime()) : 0) ? h : a, null);
+  const distintos = minimo && maximo && maximo.coste - minimo.coste >= 0.01;
+  return { minimo: distintos ? minimo : null, maximo: distintos ? maximo : null, pico, mismoCoste: validas.length > 1 && !distintos };
+}
+
 function pintarLinea(carga) {
   const k = contexto;
   const linea = lineaDelDia({ ahora: k.ahora, slots: k.slots, bateria: k.c.bateria, socPct: k.socPct, carga });
-  const caja = $("linea");
-  caja.replaceChildren(
-    ...linea.map((h) => {
-      const celda = elemento("div", `hora ${h.estado}`);
-      const etiqueta = `${hhmm(h.inicio)}: ${ROTULO[h.estado].toLowerCase()}, ${euros(h.coste)}`;
-      celda.title = etiqueta;
-      celda.setAttribute("role", "listitem");
-      celda.setAttribute("aria-label", etiqueta);
-      celda.append(conIcono(elemento("span", "marca"), forma(h.estado)), elemento("span", "rotulo", String(h.inicio.getHours()).padStart(2, "0")));
-      return celda;
-    })
-  );
-  pintarTramos(linea);
+  const caja = $("linea"), detalle = $("detalleHora"), resumen = $("resumenLinea");
+  const { minimo, maximo, pico, mismoCoste } = hitosHorizonte(linea, k.solar);
+  const hitos = [["Más barato", minimo, "verde"], ["Más sol previsto", pico, "sol-hito"], ["Más caro", maximo, "rojo"]].filter(([, h]) => h);
+  const activar = (h) => {
+    for (const b of caja.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.hora === String(h.inicio.getTime())));
+    const marcas = hitos.filter(([, hora]) => hora === h).map(([nombre]) => nombre.toLowerCase());
+    detalle.textContent = `${cuando(h.inicio, k.ahora)} · ${euros(h.coste)} estimados por ciclo · ${marcas.length ? marcas.join(" y ") : ROTULO[h.estado].toLowerCase()}`;
+  };
+  caja.replaceChildren(...linea.map((h) => {
+    const celda = elemento("button", `hora ${h.estado}`);
+    celda.type = "button";
+    celda.dataset.hora = h.inicio.getTime();
+    celda.classList.toggle("pico-solar", h === pico);
+    celda.setAttribute("aria-label", `${cuando(h.inicio, k.ahora)}: ${ROTULO[h.estado]}, ${euros(h.coste)} estimados por ciclo`);
+    celda.append(conIcono(elemento("span", "marca"), forma(h.estado)), elemento("span", "rotulo", String(h.inicio.getHours()).padStart(2, "0")));
+    celda.addEventListener("click", () => activar(h));
+    return celda;
+  }));
+  resumen.replaceChildren(...hitos.map(([nombre, h, clase]) => {
+    const boton = elemento("button", `agenda-hito ${clase}`);
+    boton.type = "button";
+    boton.append(elemento("span", "", nombre), elemento("b", "", cuando(h.inicio, k.ahora)));
+    boton.addEventListener("click", () => activar(h));
+    return boton;
+  }));
+  if (linea.length) {
+    activar(minimo || pico || linea[0]);
+    if (mismoCoste) resumen.append(elemento("span", "agenda-igual", "El coste del ciclo apenas cambia."));
+  } else detalle.textContent = "No hay datos suficientes para comparar horas.";
 
   // Sin prevision solar la reserva saldria siempre al 100 %: mejor no decir nada.
   const reserva = k.solar.length ? reservaRecomendada({ slots: k.slots, bateria: k.c.bateria, socPct: k.socPct }) : null;
@@ -867,26 +898,6 @@ function pintarLinea(carga) {
       ? `Uso tu histórico antiguo (${k.habitos.dias} días) mientras junto datos recientes: llevo ${k.habitos.diasRecientes} de 7.`
       : `Llevo ${k.habitos.diasRecientes} días de datos recientes; con 7 empiezo a fiarme de tus hábitos.`;
   }
-}
-
-// Resumen de la línea de 24 h por tramos seguidos del mismo estado (solo agrupa, no calcula).
-const NOMBRE_TRAMO = { verde: "buen momento", amarillo: "cuidado", rojo: "evita" };
-function pintarTramos(linea) {
-  const tramos = [];
-  for (const h of linea) {
-    const ultimo = tramos.at(-1);
-    if (ultimo && ultimo.estado === h.estado) ultimo.hasta = new Date(h.inicio.getTime() + HORA);
-    else tramos.push({ estado: h.estado, desde: h.inicio, hasta: new Date(h.inicio.getTime() + HORA) });
-  }
-  const dos = (d) => String(d.getHours()).padStart(2, "0");
-  $("resumenLinea").replaceChildren(
-    ...tramos.slice(0, 4).map((t) => {
-      const s = elemento("span", t.estado);
-      conIcono(s, forma(t.estado), `${NOMBRE_TRAMO[t.estado]} `);
-      s.append(elemento("b", "", tramos.length === 1 ? "las próximas horas" : `${dos(t.desde)}–${dos(t.hasta)} h`));
-      return s;
-    })
-  );
 }
 
 function pintarAparatos(elegida) {

@@ -86,8 +86,8 @@
         <section class="live-card" aria-label="Estado de la instalación"><h3>Tu casa ahora</h3><dl class="lecturas" id="cifrasVivo"></dl>
         <p class="lecturas-nota" id="lecturasNota" hidden></p>
         <p class="aviso-linea" id="avisoVivo" hidden></p>
-        </section><details class="fold forecast-fold" id="previsionDiaria"><summary>Previsión solar y próximas 24 horas</summary><section class="instrumento" aria-label="Instrumento solar" data-fase="dia">
-      <h3 class="widget-title">Recorrido del sol</h3><p class="ojo ojo-instr"><span id="ojoDia"></span><span class="ojo-hora" id="ojoHora"></span><span class="ojo-der" id="ojoEscala"></span></p>
+        </section><details class="fold forecast-fold" id="previsionDiaria"><summary>Previsión solar</summary><section class="instrumento" aria-label="Instrumento solar" data-fase="dia">
+      <p class="solar-clave" id="solClave" aria-live="polite"></p><p class="ojo ojo-instr"><span id="ojoDia"></span><span class="ojo-hora" id="ojoHora"></span><span class="ojo-der" id="ojoEscala"></span></p>
 
       <figure class="arco" id="arco" tabindex="0" aria-describedby="ayudaArco" data-estado="cargando">
         <svg role="img" aria-labelledby="arcoResumen" viewBox="0 -22 400 242"></svg>
@@ -100,12 +100,15 @@
       <div class="suelo">
         <div class="extremos"><p id="extDesde"></p><p class="ext-muesca" id="extMuesca"></p><p class="ext-hasta" id="extHasta"></p></div>
         <p class="arco-nota" id="arcoNota" hidden></p>
+        <details class="por-horas"><summary>Batería y lectura de la gráfica</summary>
         <div class="regla" id="regla" role="img" aria-label="Batería">
           <div class="regla-pista"><i class="r-relleno"></i><i class="r-min"></i><i class="r-rec"></i><i class="r-fin"></i></div>
           <div class="regla-escala" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100 %</span></div>
         </div>
         <p class="regla-leyenda" id="reglaLeyenda"></p>
 
+        <p class="arco-leyenda" id="arcoLeyenda"></p>
+        </details>
         <section class="reserva" id="reserva" hidden>
           <h3>Reserva recomendada esta noche: <span id="pctReserva"></span></h3>
           <p class="ayuda" id="textoReserva"></p>
@@ -117,40 +120,27 @@
           <p id="textoAprendiendo"></p>
         </div>
 
-        <p class="arco-leyenda" id="arcoLeyenda"></p>
         <details class="por-horas" id="porHoras">
           <summary>Ver por horas</summary>
           <div id="tablaHoras"></div>
         </details>
       </div>
     </section>
-
-    <section class="decision" aria-label="Qué hacer ahora">
-      <section id="ventanas">
-        <h2 class="seccion"><span class="num">02</span><span id="tituloVentanas">Mejor momento</span></h2>
-        <ol class="ventanas" id="listaVentanas"></ol>
-      </section>
-
-      <section>
-        <h2 class="seccion"><span class="num">03</span>Próximas 24 horas</h2>
-        <p class="cinta-resumen" id="resumenLinea"></p>
-        <div class="linea" id="linea" role="list"></div>
-      </section>
-
-      <section class="porque">
-        <h2 class="seccion"><span class="num">04</span>Por qué</h2>
+   </details>
+   <details class="fold forecast-fold agenda" id="horizonteDiario"><summary>Próximas 24 horas</summary>
+      <p class="cinta-resumen" id="resumenLinea"></p>
+      <div class="linea" id="linea" role="group" aria-label="Horas de inicio del ciclo"></div>
+      <p class="agenda-hora" id="detalleHora" role="status"></p>
+      <details class="por-horas">
+        <summary>Ver alternativas y cómo se calcula</summary>
+        <section id="ventanas"><h3 class="seccion" id="tituloVentanas">Mejor momento</h3><ol class="ventanas" id="listaVentanas"></ol></section>
         <ul class="razones" id="razones"></ul>
         <p class="ayuda" id="confianza"></p>
-      </section>
-
-
-    </section>
-
-   </details></div>
+      </details>
+   </details>
+   </div>
   <details class="fold" id="informePlegado"><summary>Informe diario</summary><div class="panel" id="panel-informe" role="region" tabindex="0" aria-label="Informe diario">
     <section class="informe">
-      <h2>Informe diario</h2>
-      <p class="ayuda">Cada día a las 08:30 (hora de Madrid) el servidor resume ayer con los datos de SolarMAN que guarda y prepara una recomendación para hoy. Son estimaciones de SolarMAN, no el contador oficial ni Datadis (Datadis se consulta desde Fuentes en Factura). El objetivo es pagar menos por lo mismo, no consumir menos a toda costa.</p>
       <nav class="informe-indice" id="informeIndice" aria-label="Informes guardados"></nav>
       <article class="informe-vista" id="informeVista" aria-live="polite" tabindex="-1"><p class="ayuda">Abre «Informe diario» para cargar el último.</p></article>
     </section>
