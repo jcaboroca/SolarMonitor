@@ -284,3 +284,28 @@
 
 .solar-v2 .coste-resumen h4 { margin: .67rem 0 .45rem; color:var(--vertido); font-size:1rem; }
 .solar-v2 .coste-pdf { border-block:1px solid var(--linea); padding:.48rem 0 .76rem; margin-block:.85rem; }
+
+/* Resúmenes de Hoy: datos primero; lectura técnica en su propio desplegable. */
+.solar-v2 .forecast-fold[open] { display:block; }
+.solar-clave { color:var(--sol); font-weight:600; margin:4px 0 12px; }
+.arco-pico-solar { fill:none; stroke:var(--sol); stroke-width:4; stroke-linecap:round; }
+.solar-v2 .agenda .cinta-resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap:6px; margin:4px 0 12px; }
+.solar-v2 .agenda-hito { min-height:48px; text-align:left; color:var(--texto); background:var(--pozo); border:1px solid var(--linea); border-radius:8px; padding:6px 9px; font:inherit; cursor:pointer; }
+.solar-v2 .agenda-hito > span { display:block; font-size:.78rem; color:var(--texto-2); }
+.solar-v2 .agenda-hito.verde { border-left:3px solid var(--bien); }
+.solar-v2 .agenda-hito.rojo { border-left:3px solid var(--evita); }
+.solar-v2 .agenda-hito.sol-hito { border-left:3px solid var(--sol); }
+.solar-v2 .agenda .linea { grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; }
+.solar-v2 .linea .hora { min-height:44px; min-width:0; color:var(--texto); background:transparent; border:1px solid transparent; border-radius:5px; padding:3px 1px; cursor:pointer; gap:2px; align-content:center; }
+.solar-v2 .linea .hora .rotulo { visibility:visible; justify-self:center; font-size:.7rem; }
+.solar-v2 .linea .hora::before { height:9px; border-radius:3px; outline:none; }
+.solar-v2 .linea .hora.pico-solar::before { border:2px solid var(--sol); }
+.solar-v2 .linea .hora[aria-pressed="true"] { border-color:var(--texto-2); background:var(--superficie-2); }
+.solar-v2 .agenda-hora,.solar-v2 .agenda-igual { color:var(--texto-2); font-size:.875rem; margin:6px 0; }
+.informe-cifras { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:12px 0; }
+.informe-cifras div { border-inline-start:1px solid var(--linea); padding-inline-start:7px; }
+.informe-cifras dt { color:var(--texto-2); font-size:.75rem; }
+.informe-cifras dd { font:600 clamp(.875rem,3.8vw,1.55rem)/1.2 var(--mono); margin:4px 0 0; }
+.informe-observacion { margin:8px 0 0; }
+@media (min-width:880px) { .solar-v2 .agenda .linea { grid-template-columns:repeat(24,minmax(0,1fr)); } }
+@media (max-width:380px) { .solar-v2 .agenda .linea { grid-template-columns:repeat(8,minmax(0,1fr)); } }

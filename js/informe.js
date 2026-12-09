@@ -133,23 +133,36 @@ export function htmlInforme(i) {
     .join("");
   const coste = i.coste?.estado === "no_disponible" ? `Coste no disponible: ${i.coste.motivo ?? ""}` : i.coste ? `${i.coste.estado === "estimado" ? "Estimación del coste" : "Coste de la energía comprada"}${i.coste.parcial ? (i.coste.minimo === false ? ", solo datos observados" : ", al menos") : ""}: ≈ ${(i.coste.euros ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2 })} € (${i.coste.aviso ?? ""})` : "";
   const hoy = i.hoy;
+  const energia = (clave) => {
+    const e = i.energia?.[clave];
+    return Number.isFinite(e?.kwh) ? `${e.minimo ? "≥ " : ""}${num(e.kwh)} kWh` : "—";
+  };
+  const precio = Number.isFinite(i.coste?.euros) && i.coste.estado !== "no_disponible"
+    ? `${i.coste.parcial && i.coste.minimo !== false ? "≥ " : "≈ "}${i.coste.euros.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+    : "—";
+  const cifras = [["Consumiste", energia("casa")], ["Compraste", energia("compra")], ["Coste de energía", precio]];
+  const relevante = (i.conclusiones || []).find((c) => c.tipo === "aviso") || (i.conclusiones || []).find((c) => c.tipo === "patron");
   return `
 <header class="informe-cabecera">
-  <h3>Informe del ${escapar(fechaLarga(i.fecha) || i.fecha)}</h3>
+  <h3>${escapar(fechaLarga(i.fecha) || i.fecha)}</h3>
   <p><span class="insignia insignia-${clase}">${rotulo}</span> <span class="insignia">${escapar(i.fuente?.nombre ?? "Fuente desconocida")}</span>${i.fuente?.datadis ? "" : ' <span class="insignia">Sin Datadis</span>'}</p>
-  <p class="ayuda">Generado el ${escapar(i.generado ? new Date(i.generado).toLocaleString("es-ES") : "—")}${i.actualizado ? ` · actualizado el ${escapar(new Date(i.actualizado).toLocaleString("es-ES"))}` : ""}${i.horasEsperadas ? ` · día de ${i.horasEsperadas} h` : ""}. ${escapar(i.fuente?.nota ?? "")}</p>
+  <dl class="informe-cifras">${cifras.map(([nombre, valor]) => `<div><dt>${nombre}</dt><dd>${valor}</dd></div>`).join("")}</dl>
+  ${precio !== "—" ? '<p class="ayuda">Estimación de la energía comprada, no de la factura completa.</p>' : ''}
+  ${relevante ? `<p class="informe-observacion">${escapar(relevante.texto)}</p>` : ""}
 </header>
-<section class="informe-bloque"><h4>Lo que pasó ayer</h4>
-  ${(i.conclusiones || []).map((c) => `<p class="informe-${escapar(c.tipo)}">${escapar(c.texto)}</p>`).join("")}
-  <p>${escapar(coste)}</p>
+<details class="por-horas informe-desglose"><summary>Ver desglose</summary>
+<p class="ayuda">El servidor prepara el informe a partir de las 08:30 (Madrid). Generado el ${escapar(i.generado ? new Date(i.generado).toLocaleString("es-ES") : "—")}${i.actualizado ? ` · actualizado el ${escapar(new Date(i.actualizado).toLocaleString("es-ES"))}` : ""}${i.horasEsperadas ? ` · día de ${i.horasEsperadas} h` : ""}. ${escapar(i.fuente?.nota ?? "")}</p>
+<section class="informe-bloque"><h4>Datos del día</h4>
+  ${(i.conclusiones || []).filter((c) => c !== relevante).map((c) => `<p class="informe-${escapar(c.tipo)}">${escapar(c.texto)}</p>`).join("")}
+  ${coste ? `<p>${escapar(coste)}</p>` : ""}
 </section>
 ${htmlPrecios(i.precios)}
 ${htmlComparacion(i.comparacion)}
 ${htmlMes(i.mes)}
 <section class="informe-bloque"><h4>Cobertura de datos</h4><ul class="informe-cobertura">${cobertura}</ul></section>
-<section class="informe-bloque"><h4>Hoy</h4>
+<section class="informe-bloque"><h4>Recomendación para hoy</h4>
   ${hoy ? `<p>${escapar(hoy.texto ?? "")}</p>${hoy.nota ? `<p class="ayuda">${escapar(hoy.nota)}</p>` : ""}${lista(hoy.recomendaciones?.slice(1) ?? [])}` : "<p>Sin recomendación para hoy.</p>"}
-</section>`;
+</section></details>`;
 }
 
 export function htmlIndice(informes, seleccionada) {

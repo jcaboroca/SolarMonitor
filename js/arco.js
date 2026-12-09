@@ -630,6 +630,13 @@ export function pintarArco(figura, m) {
   raya(0, R - 4, R + 8, "marca-mayor", marcas);
   if (v) for (let t = v.desde.getTime() + HORA; t < v.hasta.getTime(); t += HORA) raya(angulo(t, v), R - 3, R + 3, "marca-menor", marcas);
 
+  // Marca de mayor producción prevista, distinta de la ventana del aparato.
+  if (v && m.picoSolar) {
+    const t0 = Math.max(m.picoSolar.inicio.getTime(), v.desde.getTime());
+    const t1 = Math.min(m.picoSolar.fin.getTime(), v.hasta.getTime());
+    if (t1 > t0) nodo("path", { d: arcoEntre(angulo(t0, v), angulo(t1, v), R + 7), class: "arco-pico-solar" }, svg);
+  }
+
   // Mejor ventana del aparato elegido (E5).
   const mejor = m.asesor?.mejor;
   if (v && mejor) {
