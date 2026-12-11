@@ -141,7 +141,14 @@
    </div>
   <details class="fold" id="informePlegado"><summary>Informe diario</summary><div class="panel" id="panel-informe" role="region" tabindex="0" aria-label="Informe diario">
     <section class="informe">
-      <nav class="informe-indice" id="informeIndice" aria-label="Informes guardados"></nav>
+      <div id="informeIndice" role="group" aria-label="Informes guardados" hidden>
+        <div class="informe-indice">
+          <button type="button" class="btn" id="informeAnterior" aria-label="Informe anterior" aria-controls="informeVista">‹</button>
+          <select class="btn" id="informeFecha" aria-label="Elegir fecha del informe" aria-controls="informeVista"></select>
+          <button type="button" class="btn" id="informeSiguiente" aria-label="Informe siguiente" aria-controls="informeVista">›</button>
+        </div>
+        <p class="ayuda informe-entrega" id="informeEntrega" hidden></p>
+      </div>
       <article class="informe-vista" id="informeVista" aria-live="polite" tabindex="-1"><p class="ayuda">Abre «Informe diario» para cargar el último.</p></article>
     </section>
 

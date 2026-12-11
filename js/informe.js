@@ -165,16 +165,10 @@ ${htmlMes(i.mes)}
 </section></details>`;
 }
 
-export function htmlIndice(informes, seleccionada) {
-  if (!informes?.length) return '<p class="ayuda">Aún no hay informes guardados.</p>';
-  return informes
-    .map((e) => {
-      const [, rotulo] = ESTADOS[e.estado] || ["fallo", "Desconocido"];
-      const entrega = ENTREGA[e.push?.estado] ?? "";
-      const actual = e.fecha === seleccionada ? ' aria-current="true"' : "";
-      return `<button type="button" class="btn chip" data-fecha="${escapar(e.fecha)}"${actual}>${escapar(e.fecha)} · ${rotulo}${entrega ? ` · ${entrega}` : ""}</button>`;
-    })
-    .join("");
+const formatoFecha = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+export function htmlOpcionesInforme(informes) {
+  return informes.map(({ fecha }) => `<option value="${escapar(fecha)}">${escapar(formatoFecha.format(new Date(`${fecha}T12:00:00Z`)))}</option>`).join("");
 }
 
 // ---------------------------------------------------------------- Push (dependencias inyectadas)
@@ -286,6 +280,10 @@ export async function generarPorFases({ pedir, esperar = (ms) => new Promise((r)
 export function iniciarInforme({ $, pedirNube, hayNube, abrirPestana }) {
   let configCargada = null;
   let seleccionada = null;
+  let informesGuardados = [];
+  let fechas = [];
+  let lectura = 0;
+  let carga = 0;
   const pedir = (ruta, op) => pedirNube(ruta, op);
   const decir = (id, texto) => ($(id).textContent = texto);
   const valores = () => ({
@@ -372,27 +370,55 @@ export function iniciarInforme({ $, pedirNube, hayNube, abrirPestana }) {
     if (c.estado === "ok" && configCargada && !configCargada.vapid.disponible) decir("informeCapacidad", `${c.mensaje} El servidor aún no tiene claves VAPID: ${configCargada.vapid.error}`);
   }
 
+  function pintarSelector() {
+    const indice = fechas.findIndex((e) => e.fecha === seleccionada);
+    $("informeIndice").hidden = !fechas.length;
+    $("informeFecha").value = seleccionada ?? "";
+    $("informeAnterior").disabled = indice < 0 || indice + 1 >= fechas.length;
+    $("informeSiguiente").disabled = indice <= 0;
+    const entrega = ENTREGA[fechas[indice]?.push?.estado] ?? "";
+    $("informeEntrega").hidden = !entrega;
+    decir("informeEntrega", entrega);
+  }
+
+  function prepararSelector(fecha) {
+    // Conserva también el enlace de una notificación aunque el día ya no esté en el índice.
+    fechas = fecha && !informesGuardados.some((e) => e.fecha === fecha)
+      ? [...informesGuardados, { fecha }].sort((a, b) => b.fecha.localeCompare(a.fecha))
+      : informesGuardados;
+    $("informeFecha").innerHTML = htmlOpcionesInforme(fechas);
+  }
+
   async function abrirFecha(fecha) {
     seleccionada = fecha;
+    pintarSelector();
+    const turno = ++lectura;
     const vista = $("informeVista");
     vista.setAttribute("aria-busy", "true");
     vista.innerHTML = '<p class="ayuda">Cargando informe…</p>';
+    let html;
     try {
       const r = await pedir(`/informe/ver?fecha=${encodeURIComponent(fecha)}`);
-      if (r.status === 404) vista.innerHTML = `<p class="aviso">No hay informe del ${escapar(fecha)} todavía. Se genera cada día a las 08:30 (hora de Madrid) si el informe está activado; la entrega puede retrasarse.</p>`;
-      else if (!r.ok) vista.innerHTML = `<p class="aviso">No se ha podido leer el informe: ${escapar(await mensajeDe(r))}</p>`;
-      else vista.innerHTML = htmlInforme(await r.json());
+      if (r.status === 404) html = `<p class="aviso">No hay informe del ${escapar(fecha)} todavía. Se genera cada día a las 08:30 (hora de Madrid) si el informe está activado; la entrega puede retrasarse.</p>`;
+      else if (!r.ok) html = `<p class="aviso">No se ha podido leer el informe: ${escapar(await mensajeDe(r))}</p>`;
+      else html = htmlInforme(await r.json());
     } catch (error) {
-      vista.innerHTML = `<p class="aviso">No se ha podido leer el informe: ${escapar(error.message)}</p>`;
+      html = `<p class="aviso">No se ha podido leer el informe: ${escapar(error.message)}</p>`;
     }
+    // Al navegar deprisa, una respuesta antigua nunca reemplaza la fecha elegida.
+    if (turno !== lectura) return;
+    vista.innerHTML = html;
     vista.removeAttribute("aria-busy");
-    for (const b of $("informeIndice").querySelectorAll("[data-fecha]")) b.toggleAttribute("aria-current", b.dataset.fecha === fecha);
   }
 
   async function cargar() {
+    const intento = ++carga;
+    const vista = $("informeVista");
     if (!hayNube()) {
-      $("informeVista").innerHTML = '<p class="aviso">Para ver los informes configura la dirección del Worker y la clave maestra en Ajustes (icono de la cabecera): es la misma puerta que usa el resto de la nube.</p>';
-      $("informeIndice").innerHTML = "";
+      ++lectura;
+      vista.removeAttribute("aria-busy");
+      vista.innerHTML = '<p class="aviso">Para ver los informes configura la dirección del Worker y la clave maestra en Ajustes (icono de la cabecera): es la misma puerta que usa el resto de la nube.</p>';
+      $("informeIndice").hidden = true;
       $("informeAjustes").hidden = true;
       return;
     }
@@ -400,26 +426,45 @@ export function iniciarInforme({ $, pedirNube, hayNube, abrirPestana }) {
     try {
       const [rc, ri] = await Promise.all([pedir("/informe/config"), pedir("/informe/indice")]);
       if (!rc.ok || !ri.ok) throw new Error(await mensajeDe(rc.ok ? ri : rc));
-      configCargada = await rc.json();
+      const [config, { informes, trabajo }] = await Promise.all([rc.json(), ri.json()]);
+      if (intento !== carga) return;
+      configCargada = config;
       rellenar(configCargada.config);
       pintarCapacidad();
-      const { informes, trabajo } = await ri.json();
       if (trabajo?.estado === "error") decir("informeEstadoAjustes", `${trabajo.error} Pulsa Generar para reintentar.`);
       else if (trabajo?.estado === "preparando" && trabajo.fase !== "aviso") decir("informeEstadoAjustes", "El servidor está preparando el informe por fases.");
-      const pedida = fechaDeHash(location.hash);
-      const fecha = pedida || seleccionada || informes[0]?.fecha || null;
-      $("informeIndice").innerHTML = htmlIndice(informes, fecha);
+      informesGuardados = (informes ?? []).filter((e) => FECHA.test(e.fecha) && Number.isFinite(Date.parse(e.fecha)))
+        .sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const fecha = fechaDeHash(location.hash) || (informesGuardados.some((e) => e.fecha === seleccionada) ? seleccionada : informesGuardados[0]?.fecha) || null;
+      prepararSelector(fecha);
       if (fecha) await abrirFecha(fecha);
-      else $("informeVista").innerHTML = `<p class="aviso">Todavía no hay ningún informe. ${configCargada.config.activo ? "El primero llegará tras las 08:30 (hora de Madrid)." : "El informe está desactivado: configúralo y actívalo abajo."}</p>`;
+      else {
+        ++lectura;
+        seleccionada = null;
+        pintarSelector();
+        vista.removeAttribute("aria-busy");
+        vista.innerHTML = `<p class="aviso">Todavía no hay ningún informe. ${configCargada.config.activo ? "El primero llegará tras las 08:30 (hora de Madrid)." : "El informe está desactivado: configúralo y actívalo abajo."}</p>`;
+      }
     } catch (error) {
-      $("informeVista").innerHTML = `<p class="aviso">No se ha podido conectar con el servidor de informes: ${escapar(error.message)}</p>`;
+      if (intento !== carga) return;
+      ++lectura;
+      vista.removeAttribute("aria-busy");
+      vista.innerHTML = `<p class="aviso">No se ha podido conectar con el servidor de informes: ${escapar(error.message)}</p>`;
     }
   }
 
-  $("informeIndice").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-fecha]");
-    if (b) abrirFecha(b.dataset.fecha);
-  });
+  function navegar(fecha) {
+    if (!fechas.some((e) => e.fecha === fecha)) return;
+    if (fechaDeHash(location.hash)) history.replaceState(history.state, "", `#informe=${fecha}`);
+    return abrirFecha(fecha);
+  }
+  function mover(delta) {
+    const indice = fechas.findIndex((e) => e.fecha === seleccionada);
+    if (indice >= 0) return navegar(fechas[indice + delta]?.fecha);
+  }
+  $("informeAnterior").addEventListener("click", () => mover(1));
+  $("informeSiguiente").addEventListener("click", () => mover(-1));
+  $("informeFecha").addEventListener("change", (e) => navegar(e.target.value));
   $("informeTipo").addEventListener("change", mostrarTipo);
   $("informeAcepta").addEventListener("change", mostrarTipo);
 

@@ -7,7 +7,7 @@ import {
   claveABytes,
   configDeFormulario,
   htmlInforme,
-  htmlIndice,
+  htmlOpcionesInforme,
   activarPush,
   desactivarPush,
   probarPush,
@@ -93,12 +93,12 @@ test("un informe sin datos o con error no parece un exito", () => {
   assert.doesNotMatch(e, /estado-ok/);
 });
 
-test("el indice marca el estado con texto y enlaza cada fecha", () => {
-  const h = htmlIndice([{ fecha: "2026-11-07", estado: "ok", push: { estado: "enviado" } }, { fecha: "2026-11-06", estado: "sin_datos" }], "2026-11-07");
-  assert.match(h, /data-fecha="2026-11-07"[^>]*aria-current="true"/);
-  assert.match(h, /data-fecha="2026-11-06"/);
-  assert.match(h, /Sin datos/);
-  assert.equal(htmlIndice([], null).includes("button"), false);
+test("el selector ofrece cada fecha sin pintar una lista de botones", () => {
+  const h = htmlOpcionesInforme([{ fecha: "2026-11-07" }, { fecha: "2026-11-06" }]);
+  assert.match(h, /<option value="2026-11-07">7 nov 2026<\/option>/);
+  assert.match(h, /<option value="2026-11-06">6 nov 2026<\/option>/);
+  assert.doesNotMatch(h, /button/);
+  assert.equal(htmlOpcionesInforme([]), "");
 });
 
 // ---------------------------------------------------------------- Push con dependencias falsas
