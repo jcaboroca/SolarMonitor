@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  calcularCosteEnergia, claveDiaMadrid, inicioDiaMadrid, periodoMadrid, TARIFA_COSTE_ORIENTATIVA,
+  calcularCosteEnergia, claveDiaMadrid, inicioDiaMadrid, periodoMadrid, TARIFA_COSTE_ORIENTATIVA, validarCambioFijo,
 } from "../js/coste-energia.js";
 
 const HORA = 3_600_000;
@@ -140,4 +140,33 @@ test("reparte SolarMAN al cruzar el cambio de precio y no duplica intervalos sol
   assert.equal(r.filas[1].kwhComprados, 1.5);
   assert.equal(r.kwhVertidos, null);
   assert.equal(r.abonoExcedentes, null);
+});
+
+test("el cambio de contrato aplica a medianoche de Madrid, conserva el tramo antiguo y suprime el abono no confirmado", () => {
+  const antes = t("2026-04-04T21:00:00Z");
+  const despues = t("2026-04-04T22:00:00Z");
+  const cambioFijo = { desde: "2026-04-05", precio: .101234, potenciaP1: .08, potenciaP2: .1 };
+  const tarifa = { energia: { P1: .27, P2: .27, P3: .27 }, precioExcedentes: .05, cambioFijo, potenciaContratadaKw: 4 };
+  const datos = [datadis(antes, 1, 1), datadis(despues, 2, 1)];
+  const anterior = calcularCosteEnergia(compra(antes, 1, { datadis: datos, tarifa }));
+  cerca(anterior.costeSinImpuestos, .27);
+  cerca(anterior.abonoExcedentes, .05);
+  const mixta = calcularCosteEnergia(compra(antes, 2, { datadis: datos, tarifa }));
+  assert.equal(mixta.metodoPrecio, "mixta");
+  cerca(mixta.costeSinImpuestos, .27 + 2 * .101234);
+  assert.equal(mixta.abonoExcedentes, null);
+  const dia = calcularCosteEnergia(compra(despues, 24, { datadis: datos, tarifa }));
+  assert.equal(dia.metodoPrecio, "fija-contrato");
+  cerca(dia.potenciaFija, .72);
+});
+
+test("un día bajo contrato fijo no requiere precios REE aunque la tarifa anterior fuera indexada", () => {
+  const desde = inicioDiaMadrid("2026-04-05");
+  const cambioFijo = { desde: "2026-04-05", precio: .1, potenciaP1: .08, potenciaP2: .1 };
+  const r = calcularCosteEnergia(compra(desde, 1, { datadis: [datadis(desde, 4)], tarifa: { cambioFijo } }));
+  assert.equal(r.filas[0].usaMercado, false);
+  assert.equal(r.precioCompleto, true);
+  cerca(r.costeSinImpuestos, .4);
+  assert.equal(validarCambioFijo({ ...cambioFijo, desde: "2026-02-31" }), null);
+  assert.equal(validarCambioFijo({ ...cambioFijo, precio: null }), null);
 });

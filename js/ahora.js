@@ -3,6 +3,7 @@ import { MODO_DEMO, contextoEjemplo } from "./demo.js";
 // Toda la logica energetica vive en js/asesor/; aqui solo se trae y se pinta.
 
 import { crearTarifa, TARIFA_POR_DEFECTO } from "./asesor/tarifa.js";
+import { inicioDiaMadrid, validarCambioFijo } from "./coste-energia.js";
 import { aHoras, crearHabitos } from "./asesor/habitos.js";
 import { leerOpenMeteo, calibrar, preverSolar, urlPrevision, urlPrevisionPasada } from "./asesor/prevision.js";
 import { construirHorizonte, decidir, lineaDelDia, reservaRecomendada, BATERIA_POR_DEFECTO, euros, cuando } from "./asesor/motor.js";
@@ -82,6 +83,7 @@ export function leerTarifaCostes() {
   const validos = Object.fromEntries(["P1","P2","P3"].map((p) => [p, Number.isFinite(c.peajes[p]) ? c.peajes[p] : INDEXADA_POR_DEFECTO.peajes[p]]));
   return {
     indexada:c.indexada, peajes:validos, suplemento:c.suplemento,
+    cambioFijo: validarCambioFijo(c.cambioFijo), potenciaContratadaKw: c.potenciaContratadaKw,
     energia:c.indexada ? undefined : c.tarifa.energia,
     impuestoElectrico:c.tarifa.impuestoElectrico, iva:c.tarifa.iva,
     precioExcedentes:c.precioExcedentesConfirmado ? c.tarifa.excedentes : null,
@@ -192,7 +194,14 @@ let contexto = null;
 let aparatoDemo = "lavadora";
 
 async function calcular() {
-  const c = leerConfig();
+  let c = leerConfig();
+  const fija = validarCambioFijo(c.cambioFijo);
+  if (!MODO_DEMO && fija && Date.now() >= +inicioDiaMadrid(fija.desde)) {
+    c = { ...c, indexada: false, tarifa: { ...c.tarifa,
+      energia: { P1: fija.precio, P2: fija.precio, P3: fija.precio },
+      excedentes: 0, // No anticipar un abono de la comercializadora anterior.
+    } };
+  }
   if (MODO_DEMO) {
     contexto = contextoEjemplo({ ...c, aparato: aparatoDemo });
     return;
@@ -1093,7 +1102,46 @@ export function iniciarAhora({ visible }) {
     if (cambio.matches) for (const animacion of document.getAnimations?.() ?? []) animacion.finish();
   });
   pintarAjustes();
-  $("formAsesor").addEventListener("change", () => {
+  const idsFija = { desde:"ajFijaDesde", precio:"ajFijaEnergia", potenciaP1:"ajFijaPotP1", potenciaP2:"ajFijaPotP2" };
+  const textoFija = $("ajEstadoFija");
+  function pintarFija(cambio) {
+    for (const [k,id] of Object.entries(idsFija)) $(id).value = cambio?.[k] ?? "";
+  }
+  pintarFija(validarCambioFijo(leerConfig().cambioFijo));
+  // Un enlace solo rellena el formulario, nunca cambia los datos al abrirlo.
+  function prepararImportacion() {
+    if (!location.hash.startsWith("#ajustes?tarifa=")) return;
+    try {
+      const datos = JSON.parse(new URLSearchParams(location.hash.slice("#ajustes?".length)).get("tarifa"));
+      const propuesta = validarCambioFijo(datos);
+      if (propuesta && !MODO_DEMO) {
+        pintarFija(propuesta);
+        $("formAsesor").closest("details").open = true;
+        if (!$("ajustes").open) $("ajustes").showModal();
+        textoFija.textContent = "Propuesta cargada. Pulsa «Guardar tarifa fija» para aplicarla.";
+      }
+    } catch { /* Un enlace inválido no cambia nada. */ }
+    history.replaceState(null, "", "#ahora");
+  }
+  prepararImportacion();
+  window.addEventListener("hashchange", prepararImportacion);
+  $("ajGuardarFija").addEventListener("click", () => {
+    if (MODO_DEMO) return;
+    const campos = Object.fromEntries(Object.entries(idsFija).map(([k,id]) =>
+      [k,k === "desde" ? $(id).value : leerNumero($(id))]));
+    const vacio = !campos.desde && ["precio","potenciaP1","potenciaP2"].every(k => campos[k] === null);
+    const cambio = validarCambioFijo(campos);
+    if (!cambio && !vacio) {
+      textoFija.textContent = "Completa el día y los tres precios sin impuestos, o vacía los cuatro campos para quitar el cambio.";
+      return;
+    }
+    guardarConfig({ cambioFijo: cambio });
+    textoFija.textContent = cambio ? "Tarifa fija guardada en este dispositivo." : "Cambio a tarifa fija eliminado.";
+    document.dispatchEvent(new Event("tarifa-configurada"));
+    pintarAhora();
+  });
+  $("formAsesor").addEventListener("change", (evento) => {
+    if (Object.values(idsFija).includes(evento.target.id)) return;
     if (!$("formAsesor").checkValidity()) return;
     guardarAjustes();
     document.dispatchEvent(new Event("tarifa-configurada"));
