@@ -37,6 +37,14 @@ export function inicioDiaMadrid(fecha) {
   return null;
 }
 
+// Sin importes de contrato en código: los datos se guardan en el navegador.
+export function validarCambioFijo(cambio) {
+  if (!inicioDiaMadrid(cambio?.desde) ||
+      ![cambio.precio, cambio.potenciaP1, cambio.potenciaP2].every(n => energiaValida(n) && n <= 10)) return null;
+  const { desde, precio, potenciaP1, potenciaP2 } = cambio;
+  return { desde, precio, potenciaP1, potenciaP2 };
+}
+
 // La fecha de calendario sigue las reglas 2.0TD originales, pero el reloj es
 // el de Madrid, aunque el navegador esté en otro huso. Conservamos ambos
 // instantes UTC de la hora repetida de octubre para importar sus dos precios.
@@ -160,7 +168,14 @@ export function calcularCosteEnergia({
   const horasEsperadas = (fin - inicio) / HORA;
   const res = sinDatos(horasEsperadas);
   const t = opciones(tarifa);
-  res.metodoPrecio = t.energia ? "fija" : "indexada";
+  const fija = validarCambioFijo(t.cambioFijo);
+  const cambio = fija ? +inicioDiaMadrid(fija.desde) : Infinity;
+  const anterior = t.energia ? "fija" : "indexada";
+  res.metodoPrecio = inicio >= cambio ? "fija-contrato" : fin > cambio ? "mixta" : anterior;
+  if (fin > cambio && energiaValida(t.potenciaContratadaKw)) {
+    const dias = (Date.parse(claveDiaMadrid(fin)) - Date.parse(claveDiaMadrid(Math.max(inicio, cambio)))) / 86400000;
+    res.potenciaFija = dias * t.potenciaContratadaKw * (fija.potenciaP1 + fija.potenciaP2);
+  }
   const factorFiscal = [t.impuestoElectrico, t.iva].every(energiaValida)
     ? (1 + t.impuestoElectrico) * (1 + t.iva) : null;
   let curva = curvaDeDatadis(datadis || [], inicio, fin);
@@ -178,7 +193,7 @@ export function calcularCosteEnergia({
     const spot = mercado?.get(instante);
     const periodo = periodoMadrid(instante, festivos);
     const componente = t.peajes[periodo];
-    const precioHora = t.energia
+    const precioHora = instante >= cambio ? fija.precio : t.energia
       ? precioValido(t.energia[periodo]) ? t.energia[periodo] : null
       : [spot, t.suplemento, componente].every(precioValido) ? spot + t.suplemento + componente : null;
     const precioHoraConImpuestos = precioHora == null || factorFiscal == null ? null : precioHora * factorFiscal;
@@ -186,7 +201,7 @@ export function calcularCosteEnergia({
       : precioHora == null ? null : fila.kwhComprados * precioHora;
     const costeConImpuestos = importe == null || factorFiscal == null ? null : importe * factorFiscal;
     const faltaPrecio = fila.kwhComprados > 0 && importe === null;
-    const item = { ...fila, periodo, mercado: Number.isFinite(spot) ? spot : null, precioHora, precioHoraConImpuestos,
+    const item = { ...fila, periodo, usaMercado: instante < cambio && !t.energia, mercado: Number.isFinite(spot) ? spot : null, precioHora, precioHoraConImpuestos,
       costeSinImpuestos: importe, costeConImpuestos };
     res.filas.push(item);
     const p = porPeriodo[periodo];
@@ -221,7 +236,7 @@ export function calcularCosteEnergia({
   res.costeConImpuestos = res.costeSinImpuestos == null || factorFiscal == null ? null : res.costeSinImpuestos * factorFiscal;
   res.importeMedioSinImpuestos = res.precioCompleto && res.kwhComprados > 0 ? res.costeSinImpuestos / res.kwhComprados : null;
   res.abonoExcedentes = res.kwhVertidos == null ? null : res.kwhVertidos === 0 ? 0
-    : precioValido(t.precioExcedentes) ? res.kwhVertidos * t.precioExcedentes : null;
+    : fin <= cambio && precioValido(t.precioExcedentes) ? res.kwhVertidos * t.precioExcedentes : null;
   res.porPeriodo = porPeriodo;
   for (const p of Object.values(porPeriodo)) {
     if (!p.horasConLectura || p.horasSinPrecio) p.costeSinImpuestos = null;
