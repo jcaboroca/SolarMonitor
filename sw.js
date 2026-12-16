@@ -1,7 +1,7 @@
 // Los ficheros del programa se piden a la red primero para que una versión nueva
 // entre sin trucos; las librerías de vendor van desde memoria porque no cambian.
 
-const CACHE = "solar-monitor-v60";
+const CACHE = "solar-monitor-v61";
 const BASE = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const BASE = [
   "./redesign.css",
   "./js/cotejo-vista.js",
   "./js/coste-energia.js",
+  "./js/contrato-energia.js",
   "./js/costes-vista.js",
   "./js/precios-historicos.js",
   "./js/demo.js",
