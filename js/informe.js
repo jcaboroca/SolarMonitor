@@ -140,6 +140,15 @@ export function htmlInforme(i) {
   const precio = Number.isFinite(i.coste?.euros) && i.coste.estado !== "no_disponible"
     ? `${i.coste.parcial && i.coste.minimo !== false ? "≥ " : "≈ "}${i.coste.euros.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
     : "—";
+  const formatoImporte = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatoUnitario = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+  const costeBase = precio !== "—" && Number.isFinite(i.coste?.eurosSinImpuestos)
+    ? `${i.coste.parcial && i.coste.minimo !== false ? "≥ " : "≈ "}${formatoImporte.format(i.coste.eurosSinImpuestos)} € sin impuestos`
+    : "";
+  const unitario = i.coste?.precioUnitario;
+  const lineaTarifa = Number.isFinite(unitario?.sinImpuestos) && Number.isFinite(unitario?.conImpuestos)
+    ? `Tarifa fija: ${formatoUnitario.format(unitario.sinImpuestos)} €/kWh sin impuestos · ${formatoUnitario.format(unitario.conImpuestos)} €/kWh con impuestos.`
+    : "";
   const cifras = [["Consumiste", energia("casa")], ["Compraste", energia("compra")], ["Coste de energía", precio]];
   const relevante = (i.conclusiones || []).find((c) => c.tipo === "aviso") || (i.conclusiones || []).find((c) => c.tipo === "patron");
   return `
@@ -147,7 +156,8 @@ export function htmlInforme(i) {
   <h3>${escapar(fechaLarga(i.fecha) || i.fecha)}</h3>
   <p><span class="insignia insignia-${clase}">${rotulo}</span> <span class="insignia">${escapar(i.fuente?.nombre ?? "Fuente desconocida")}</span>${i.fuente?.datadis ? "" : ' <span class="insignia">Sin Datadis</span>'}</p>
   <dl class="informe-cifras">${cifras.map(([nombre, valor]) => `<div><dt>${nombre}</dt><dd>${valor}</dd></div>`).join("")}</dl>
-  ${precio !== "—" ? '<p class="ayuda">Estimación de la energía comprada, no de la factura completa.</p>' : ''}
+  ${precio !== "—" ? `<p class="ayuda">${costeBase ? `${costeBase} · la cifra principal incluye impuestos. ` : ""}Solo energía comprada, no la factura completa.</p>` : ""}
+  ${lineaTarifa ? `<p class="ayuda">${lineaTarifa}</p>` : ""}
   ${relevante ? `<p class="informe-observacion">${escapar(relevante.texto)}</p>` : ""}
 </header>
 <details class="por-horas informe-desglose"><summary>Ver desglose</summary>
