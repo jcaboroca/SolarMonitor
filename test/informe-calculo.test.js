@@ -154,6 +154,9 @@ test("coste exacto: kWh comprados por precio con impuestos, sin potencia", () =>
   assert.equal(c.estado, "disponible");
   // 24 kWh * 0.10 * 1.0511269632 * 1.21
   assert.equal(c.euros, Math.round(24 * 0.1 * 1.0511269632 * 1.21 * 100) / 100);
+  assert.equal(c.eurosSinImpuestos, 2.4);
+  assert.equal(c.precioUnitario.sinImpuestos, 0.1);
+  assert.equal(c.precioUnitario.conImpuestos, 0.1 * 1.0511269632 * 1.21);
   assert.match(c.aviso, /no es la factura/i);
 });
 

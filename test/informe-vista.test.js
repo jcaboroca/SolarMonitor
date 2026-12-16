@@ -299,3 +299,14 @@ test("R6: el CSS respeta hidden en los contenedores del informe", () => {
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /#panel-informe \[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
 });
+
+test("muestra la tarifa fija y el importe diario sin y con impuestos, sin inventar datos del informe antiguo", () => {
+  const coste = { estado: "disponible", euros: 3.05 };
+  const i = { estado: "ok", fecha: "2026-12-15", coste };
+  const original = htmlInforme(i);
+  assert.doesNotMatch(original, /Tarifa fija:|la cifra principal incluye impuestos/);
+  const html = htmlInforme({ ...i, coste: { ...coste, eurosSinImpuestos: 2.4, precioUnitario: { sinImpuestos: 0.1, conImpuestos: 0.1271863625472 } } });
+  assert.match(html, /3,05 €/);
+  assert.match(html, /2,40 € sin impuestos/);
+  assert.match(html, /0,100000 €\/kWh sin impuestos · 0,127186 €\/kWh con impuestos/);
+});
