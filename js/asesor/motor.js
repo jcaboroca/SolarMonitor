@@ -137,6 +137,7 @@ export function cuando(fecha, ahora) {
 const inicioDia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 function candidatosDe(ahora, slots, carga, buscarHoras) {
+  if (!slots.length) return [];
   const finHorizonte = slots.at(-1).fin.getTime();
   const limite = ahora.getTime() + buscarHoras * HORA;
   return [ahora.getTime(), ...slots.slice(1).map((s) => s.inicio.getTime())].filter(

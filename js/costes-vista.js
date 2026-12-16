@@ -134,7 +134,7 @@ function pintarResultado(salida,result,tipo,factura,flujos,doc,base,tarifa) {
   const alcance = result.completo ? "" : " (parcial)";
   const kpis = [
     [`Energía estimada con impuestos${alcance}`,aproximado(result.costeConImpuestos)],
-    ...(tipo !== "Dia" ? [[`Energía estimada sin impuestos${alcance}`,aproximado(result.costeSinImpuestos)]] : []),
+    [`Energía estimada sin impuestos${alcance}`,aproximado(result.costeSinImpuestos)],
     ["Comprado a la red",kwh(result.kwhComprados)],
     ["Vertido a la red",kwh(result.kwhVertidos)],
     ["Abono bruto de excedentes",aproximado(result.abonoExcedentes)],
@@ -142,9 +142,9 @@ function pintarResultado(salida,result,tipo,factura,flujos,doc,base,tarifa) {
   const pico = result.mayorGasto;
   const comparables = doc && result.fuente==="Datadis" && result.completo && result.precioCompleto && Number.isFinite(result.costeSinImpuestos);
   const desvio = comparables ? euros(result.costeSinImpuestos - doc.compra) : null;
-  const contrato = ["fija-contrato","mixta"].includes(result.metodoPrecio);
+  const contrato = ["fija-contrato","mixta","pvpc"].includes(result.metodoPrecio);
   const titulo = result.metodoPrecio === "mixta" ? "Energía antes y después del cambio de tarifa"
-    : contrato ? "Energía con tarifa fija" : result.metodoPrecio === "indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada";
+    : result.metodoPrecio === "pvpc" ? "Energía con mercado regulado (PVPC)" : contrato ? "Energía con tarifa fija" : result.metodoPrecio === "indexada" ? "Estimación con mercado REE" : "Estimación con la tarifa configurada";
   salida.innerHTML = `${tipo!=="Dia" && !contrato ? resumenFacturaCompleta(base,{...result,precioExcedentesAplicado:tarifa.precioExcedentes}) : ""}<h4>${titulo}</h4><p class="muted">Solo energía comprada de la red. No es el total de la factura: no incluye potencia, cuotas, alquiler ni compensación por excedentes.</p>
     ${contrato && Number.isFinite(result.potenciaFija) ? `<p>Potencia desde el cambio, antes de impuestos: <strong>${euros(result.potenciaFija)}</strong>. Los excedentes quedan pendientes de confirmar.</p>` : ""}<dl class="coste-kpis">${kpis.map(([nombre,valor]) => `<div><dt>${nombre}</dt><dd class="coste-cifra">${valor}</dd></div>`).join("")}</dl>
     ${comparables && tipo==="Mes" ? `<p class="coste-hallazgo">Antes de impuestos: ${aproximado(result.costeSinImpuestos)} estimados frente a ${euros(doc.compra)} facturados. Diferencia de la estimación: <strong>${desvio}</strong>.</p>` : ""}
@@ -157,6 +157,7 @@ function pintarResultado(salida,result,tipo,factura,flujos,doc,base,tarifa) {
 
 export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}) {
   const leerMercado = crearLectorMercado();
+  const leerPvpc = crearLectorMercado(undefined, { regulado:true });
   const tokens = {Dia:0,Mes:0,Factura:0};
   const firmas = {};
   const tipos = Object.keys(tokens);
@@ -209,11 +210,16 @@ export function iniciarCostes({$, contexto, cargarSerie, demo=false, leerTarifa}
         if (tipo!=="Dia" && !(cambio && r.hasta > cambio)) { salida.innerHTML = resumenFacturaCompleta(base,resultado); salida.hidden = false; }
         return;
       }
-      const diasConCompra = resultado.filas.filter(f=>f.usaMercado && f.kwhComprados>0);
-      if (diasConCompra.length) {
-        const inicio = new Date(Math.min(...diasConCompra.map(f=>+f.instante)));
-        const fin = new Date(Math.max(...diasConCompra.map(f=>+f.instante))+HORA);
-        args.mercado = demo ? mercadoFicticio(inicio,fin) : await leerMercado(inicio,fin);
+      const consultar = (indicador, lector) => {
+        const horas = resultado.filas.filter(f => f[indicador] && f.kwhComprados > 0);
+        if (!horas.length) return undefined;
+        const inicio = horas[0].instante;
+        const fin = new Date(+horas.at(-1).instante + HORA);
+        return demo ? mercadoFicticio(inicio,fin) : lector(inicio,fin);
+      };
+      if (resultado.filas.some(f => (f.usaMercado || f.usaPvpc) && f.kwhComprados > 0)) {
+        const precios = [consultar("usaMercado",leerMercado), consultar("usaPvpc",leerPvpc)];
+        [args.mercado, args.pvpc] = demo ? precios : await Promise.all(precios);
         resultado = calcularCosteEnergia(args);
       }
       if (turno !== tokens[tipo]) return;

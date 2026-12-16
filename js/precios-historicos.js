@@ -1,5 +1,5 @@
 import { inicioDiaMadrid } from "./coste-energia.js";
-import { leerMercado, urlMercadoFechas } from "./mercado-datos.js";
+import { leerMercado, leerPvpc, urlMercadoFechas } from "./mercado-datos.js";
 
 export const diaMadrid = new Intl.DateTimeFormat("sv-SE", { timeZone:"Europe/Madrid", year:"numeric",month:"2-digit",day:"2-digit" });
 
@@ -20,7 +20,7 @@ export function mercadoFicticio(desde, hasta) {
 }
 
 // Envía a REE exclusivamente fechas, nunca registros de consumo.
-export function crearLectorMercado(pedir = globalThis.fetch) {
+export function crearLectorMercado(pedir = globalThis.fetch, { regulado = false } = {}) {
   const cache = new Map();
   const enCurso = new Map();
   const limpiarCache = () => {
@@ -40,7 +40,8 @@ export function crearLectorMercado(pedir = globalThis.fetch) {
       try {
         const r = await pedir(urlMercadoFechas(grupo[0], grupo.at(-1)), {signal:AbortSignal.timeout(9000)});
         if (!r.ok) return;
-        const disponibles = leerMercado(await r.json(), {completo:true});
+        const datos = await r.json();
+        const disponibles = regulado ? leerPvpc(datos) : leerMercado(datos, {completo:true});
         const data = new Map(grupo.map((d) => [d,new Map()]));
         for (const [t,n] of disponibles) data.get(diaMadrid.format(new Date(t)))?.set(t,n);
         // Guarda solo días completamente publicados. Los incompletos también sirven

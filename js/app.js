@@ -17,6 +17,7 @@ import { hayNube, urlNube, claveMaestra, configurarNube, bajarDeNube, subirANube
 import * as datadis from "./datadis.js";
 import { iniciarAhora, pintarAhora, leerTarifaCostes } from "./ahora.js";
 import { iniciarInforme } from "./informe.js";
+import { sincronizarContratoInforme } from "./contrato-energia.js";
 import { htmlIcono, htmlFuente } from "./iconos.js";
 import { pintarRelato } from "./relato-vista.js";
 import { htmlRegla, htmlCifra } from "./lectura.js";
@@ -1339,6 +1340,7 @@ function marcarNube(mensaje) {
 
 $("guardarNube").addEventListener("click", () => {
   configurarNube($("urlNube").value, $("claveNube").value);
+  aplicarContratoAlInforme();
   marcarNube();
   avisar(hayNube() ? "Sincronización configurada. Pega esta misma clave en tus otros dispositivos." : "Sincronización desactivada.");
 });
@@ -1562,6 +1564,16 @@ prepararDesdeSolarman();
 // --- Pestañas --------------------------------------------------------------
 
 const PESTANAS = ["ahora", "consumo", "cuadra"];
+function aplicarContratoAlInforme() {
+  if (MODO_DEMO || !hayNube()) return;
+  const fecha = new Intl.DateTimeFormat("sv-SE", { timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+  const { reguladaDesde } = leerTarifaCostes();
+  void sincronizarContratoInforme(pedirNube, {
+    origen:urlNube(), fecha, modo:reguladaDesde && fecha >= reguladaDesde ? "regulada" : "fija",
+  }).catch(() => { /* El informe sigue disponible; al reabrir la web se reintenta. */ });
+}
+aplicarContratoAlInforme();
+
 const informe = iniciarInforme({ $, pedirNube, hayNube, abrirPestana });
 let consumoVista = "dia";
 let cargandoInforme = false;

@@ -564,14 +564,21 @@
             <label>Reserva mínima del inversor (%) <input type="number" step="1" min="0" max="100" id="ajSocMinimo"></label>
             <label>Rendimiento de ida y vuelta (%, estimado) <input type="number" step="1" min="50" max="100" id="ajRendimiento"></label>
             <fieldset>
-              <legend>Cambio a tarifa fija</legend>
+              <legend>Tarifa del contrato</legend>
+              <label>Modalidad <select id="ajModoContrato"><option value="fija">Tarifa fija</option><option value="regulada">Mercado regulado (PVPC)</option></select></label>
+              <div id="ajCamposFija">
               <label>Primer día completo con el nuevo precio <input type="date" id="ajFijaDesde"></label>
               <label>Energía las 24 horas (€/kWh) <input type="number" step="0.000001" min="0" max="10" id="ajFijaEnergia"></label>
               <label>Potencia punta P1 (€/kW/día) <input type="number" step="0.000001" min="0" max="10" id="ajFijaPotP1"></label>
               <label>Potencia valle P2 (€/kW/día) <input type="number" step="0.000001" min="0" max="10" id="ajFijaPotP2"></label>
               <button type="button" class="btn" id="ajGuardarFija">Guardar tarifa fija</button>
+              </div><div id="ajCamposPvpc" hidden>
+                <label>Primer día completo con PVPC <input type="date" id="ajPvpcDesde"></label>
+                <button type="button" class="btn" id="ajGuardarPvpc">Aplicar mercado regulado</button>
+              </div>
               <p class="ayuda" id="ajEstadoFija" role="status">No modifica los días anteriores ni las facturas guardadas.</p>
             </fieldset>
+            <details class="fold"><summary>Ajustes históricos de Octopus Flexi e impuestos</summary>
             <label>Energía punta P1 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP1"></label>
             <label>Energía llano P2 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP2"></label>
             <label>Energía valle P3 (€/kWh) <input type="number" step="0.0001" min="0" id="ajP3"></label>
@@ -586,7 +593,7 @@
               <label>IVA (%) <input type="number" step="0.01" min="0" max="100" id="ajIva"></label>
             </div>
             <label class="check"><input type="checkbox" id="ajExcedentesConfirmados"> Usar el precio de excedentes para estimar el abono bruto</label>
-            <p class="ayuda">Esta tarifa orientativa se usa en Hoy, Consumo y Factura. Los campos por tramo se usan antes del cambio a tarifa fija, si lo has guardado. En Hoy, las horas cuyo precio todavía no se ha publicado usan las medias por periodo; en los informes históricos no se rellenan. Los informes automáticos mantienen sus propios ajustes de vigencia.</p>
+            <p class="ayuda">Estos datos conservan los cálculos anteriores al cambio de contrato. Octopus Flexi usaba el mercado spot con componentes orientativos; no era el PVPC.</p></details>
             <div class="tabla-envoltorio ancho">
               <table class="tabla" id="tablaAparatos">
                 <thead><tr><th>Aparato</th><th class="numero">kWh por uso</th><th class="numero">Duración (h)</th><th class="numero">Pico (W)</th></tr></thead>

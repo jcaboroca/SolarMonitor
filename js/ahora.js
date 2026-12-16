@@ -3,11 +3,13 @@ import { MODO_DEMO, contextoEjemplo } from "./demo.js";
 // Toda la logica energetica vive en js/asesor/; aqui solo se trae y se pinta.
 
 import { crearTarifa, TARIFA_POR_DEFECTO } from "./asesor/tarifa.js";
+import { CONTRATO_FIJO, CONTRATO_REGULADO_DESDE } from "./contrato-energia.js";
 import { inicioDiaMadrid, validarCambioFijo } from "./coste-energia.js";
 import { aHoras, crearHabitos } from "./asesor/habitos.js";
 import { leerOpenMeteo, calibrar, preverSolar, urlPrevision, urlPrevisionPasada } from "./asesor/prevision.js";
 import { construirHorizonte, decidir, lineaDelDia, reservaRecomendada, BATERIA_POR_DEFECTO, euros, cuando } from "./asesor/motor.js";
 import { combinarAparatos, APARATOS_POR_DEFECTO, CARGA_REFERENCIA, CONSUMOS_FIJOS } from "./asesor/aparatos.js";
+import { leerPvpc } from "./mercado-datos.js";
 import { urlMercado, leerMercado, preciosIndexados, INDEXADA_POR_DEFECTO } from "./asesor/mercado.js";
 import { leerSerie } from "./historico.js";
 import { deserializarSerie } from "./datos.js";
@@ -65,6 +67,8 @@ function leerConfig() {
   return {
     ...POR_DEFECTO,
     ...c,
+    cambioFijo: validarCambioFijo(c.cambioFijo)?.desde >= CONTRATO_FIJO.desde ? c.cambioFijo : CONTRATO_FIJO,
+    reguladaDesde: CONTRATO_REGULADO_DESDE ?? c.reguladaDesde ?? null,
     bateria: { ...POR_DEFECTO.bateria, ...c.bateria },
     peajes: { ...POR_DEFECTO.peajes, ...c.peajes },
     tarifa: {
@@ -83,7 +87,7 @@ export function leerTarifaCostes() {
   const validos = Object.fromEntries(["P1","P2","P3"].map((p) => [p, Number.isFinite(c.peajes[p]) ? c.peajes[p] : INDEXADA_POR_DEFECTO.peajes[p]]));
   return {
     indexada:c.indexada, peajes:validos, suplemento:c.suplemento,
-    cambioFijo: validarCambioFijo(c.cambioFijo), potenciaContratadaKw: c.potenciaContratadaKw,
+    cambioFijo: validarCambioFijo(c.cambioFijo), reguladaDesde: c.reguladaDesde, potenciaContratadaKw: c.potenciaContratadaKw,
     energia:c.indexada ? undefined : c.tarifa.energia,
     impuestoElectrico:c.tarifa.impuestoElectrico, iva:c.tarifa.iva,
     precioExcedentes:c.precioExcedentesConfirmado ? c.tarifa.excedentes : null,
@@ -160,7 +164,7 @@ async function traerMercado(c, ahora) {
   if (cache && cache.dia === diaIso(ahora) && ahora - cache.traido < HORA) return cache;
   try {
     const json = await (await fetch(urlMercado(ahora))).json();
-    if (!leerMercado(json,{completo:true}).size) throw new Error("REE no ha devuelto precios.");
+    if (!(c.pvpc ? leerPvpc(json) : leerMercado(json,{completo:true})).size) throw new Error("REE no ha devuelto precios.");
     const nuevo = { dia: diaIso(ahora), traido: ahora.getTime(), json };
     guardarJson(CLAVE_MERCADO, nuevo);
     return nuevo;
@@ -196,7 +200,10 @@ let aparatoDemo = "lavadora";
 async function calcular() {
   let c = leerConfig();
   const fija = validarCambioFijo(c.cambioFijo);
-  if (!MODO_DEMO && fija && Date.now() >= +inicioDiaMadrid(fija.desde)) {
+  const regulada = inicioDiaMadrid(c.reguladaDesde);
+  if (!MODO_DEMO && regulada && Date.now() >= +regulada) {
+    c = { ...c, indexada: true, pvpc: true, tarifa: { ...c.tarifa, energia: { P1:NaN, P2:NaN, P3:NaN }, excedentes: 0 } };
+  } else if (!MODO_DEMO && fija && Date.now() >= +inicioDiaMadrid(fija.desde)) {
     c = { ...c, indexada: false, tarifa: { ...c.tarifa,
       energia: { P1: fija.precio, P2: fija.precio, P3: fija.precio },
       excedentes: 0, // No anticipar un abono de la comercializadora anterior.
@@ -225,14 +232,17 @@ async function calcular() {
   const socTipico = habitos.socTipico(ahora.getHours());
   const socPct = vivo?.soc ?? socTipico ?? 50;
 
-  const mercado = mercadoGuardado?.json && mercadoGuardado.dia === diaIso(ahora) ? leerMercado(mercadoGuardado.json,{completo:true}) : new Map();
-  const horaria = mercado.size ? preciosIndexados(mercado, { peajes:c.peajes, suplemento:c.suplemento ?? INDEXADA_POR_DEFECTO.suplemento }) : null;
+  const mercado = mercadoGuardado?.json && mercadoGuardado.dia === diaIso(ahora) ? (c.pvpc ? leerPvpc(mercadoGuardado.json) : leerMercado(mercadoGuardado.json,{completo:true})) : new Map();
+  const horaria = c.pvpc ? mercado : mercado.size ? preciosIndexados(mercado, { peajes:c.peajes, suplemento:c.suplemento ?? INDEXADA_POR_DEFECTO.suplemento }) : null;
   const ultimaHoraConPrecio = mercado.size ? Math.max(...mercado.keys()) : null;
 
+  const slots = construirHorizonte({ ahora, vivo:fresco, solar, habitos, tarifa:crearTarifa({ ...c.tarifa, horaria }) });
+  // Sin PVPC publicado, no comparar ciclos que crucen un tramo sin precio.
+  const faltaPrecio = c.pvpc ? slots.findIndex(slot => !Number.isFinite(slot.compra)) : -1;
   contexto = {
     c, ahora, habitos, calibracion, solar, vivo, fresco, socPct,
     socEstimado: !fresco,
-    slots: construirHorizonte({ ahora, vivo: fresco, solar, habitos, tarifa: crearTarifa({ ...c.tarifa, horaria }) }),
+    slots: faltaPrecio < 0 ? slots : slots.slice(0, faltaPrecio),
     estadoWorker,
     horasPorFuente,
     previsionTraida: Number.isFinite(prevision?.traido) ? new Date(prevision.traido) : null,
@@ -793,7 +803,7 @@ function pintarDecision() {
   if (decision.excedePotencia) motivo.textContent = "Con lo que ya está encendido podrías superar la potencia contratada.";
   else if (estimacion) {
     const bateria = !k.fresco ? (k.vivo ? "Batería: última lectura" : "Batería estimada") : "";
-    const tarifa = k.c.indexada && (k.falloMercado || k.sinPrecioManana) ? "Las horas sin precio usan medias" : "";
+    const tarifa = k.c.indexada && (k.falloMercado || k.sinPrecioManana) ? (k.c.pvpc ? "Solo horas con PVPC publicado" : "Las horas sin precio usan medias") : "";
     const sol = k.sinUbicacion || k.falloPrevision ? "Sin previsión solar reciente" : "";
     motivo.textContent = [bateria, tarifa, sol].filter(Boolean).join(" · ") + ".";
   }
@@ -814,7 +824,8 @@ function pintarDecision() {
   if (k.sinUbicacion) avisos.push("Sin ubicación no hay previsión solar: ponla en los ajustes.");
   else if (k.falloPrevision) avisos.push(`Previsión del tiempo no disponible (${k.falloPrevision}).`);
   if (!k.sinUbicacion && k.calibracion.confianza === "ninguna") avisos.push("Previsión solar sin calibrar: faltan datos de producción.");
-  if (k.falloMercado) avisos.push(`Precios del mercado no disponibles (${k.falloMercado}): uso medias por periodo.`);
+  if (k.c.pvpc && (k.falloMercado || k.sinPrecioManana)) avisos.push("Solo se valoran horas con PVPC publicado; no se sustituyen por otros precios.");
+  else if (k.falloMercado) avisos.push(`Precios del mercado no disponibles (${k.falloMercado}): uso medias por periodo.`);
   else if (k.sinPrecioManana) avisos.push("Los precios de mañana aún no están publicados (REE los da hacia mediodía): para esas horas uso medias por periodo.");
   $("confianza").textContent = [`Confianza: ${decision.confianza || "baja"}.`, ...avisos].join(" ");
 
@@ -1104,6 +1115,26 @@ export function iniciarAhora({ visible }) {
   pintarAjustes();
   const idsFija = { desde:"ajFijaDesde", precio:"ajFijaEnergia", potenciaP1:"ajFijaPotP1", potenciaP2:"ajFijaPotP2" };
   const textoFija = $("ajEstadoFija");
+  const modo = $("ajModoContrato"), desdePVPC = $("ajPvpcDesde");
+  desdePVPC.value = leerConfig().reguladaDesde ?? "";
+  modo.value = desdePVPC.value ? "regulada" : "fija";
+  const mostrarModo = () => {
+    $("ajCamposFija").hidden = modo.value !== "fija";
+    $("ajCamposPvpc").hidden = modo.value !== "regulada";
+  };
+  mostrarModo();
+  modo.addEventListener("change", mostrarModo);
+  $("ajGuardarPvpc").addEventListener("click", () => {
+    if (MODO_DEMO) return;
+    if (!inicioDiaMadrid(desdePVPC.value) || desdePVPC.value <= leerConfig().cambioFijo.desde) {
+      textoFija.textContent = "Indica el primer día completo del contrato PVPC, después del inicio de la tarifa fija.";
+      return;
+    }
+    guardarConfig({ reguladaDesde: desdePVPC.value });
+    textoFija.textContent = `PVPC desde el ${desdePVPC.value}, solo en este dispositivo. Los días anteriores se conservan.`;
+    document.dispatchEvent(new Event("tarifa-configurada"));
+    pintarAhora();
+  });
   function pintarFija(cambio) {
     for (const [k,id] of Object.entries(idsFija)) $(id).value = cambio?.[k] ?? "";
   }
@@ -1115,6 +1146,8 @@ export function iniciarAhora({ visible }) {
       const datos = JSON.parse(new URLSearchParams(location.hash.slice("#ajustes?".length)).get("tarifa"));
       const propuesta = validarCambioFijo(datos);
       if (propuesta && !MODO_DEMO) {
+        modo.value = "fija";
+        mostrarModo();
         pintarFija(propuesta);
         $("formAsesor").closest("details").open = true;
         if (!$("ajustes").open) $("ajustes").showModal();
@@ -1135,13 +1168,13 @@ export function iniciarAhora({ visible }) {
       textoFija.textContent = "Completa el día y los tres precios sin impuestos, o vacía los cuatro campos para quitar el cambio.";
       return;
     }
-    guardarConfig({ cambioFijo: cambio });
-    textoFija.textContent = cambio ? "Tarifa fija guardada en este dispositivo." : "Cambio a tarifa fija eliminado.";
+    guardarConfig({ cambioFijo: cambio, reguladaDesde: null });
+    textoFija.textContent = cambio ? "Tarifa fija guardada en este dispositivo." : "Restaurada tarifa fija de Plenitude.";
     document.dispatchEvent(new Event("tarifa-configurada"));
     pintarAhora();
   });
   $("formAsesor").addEventListener("change", (evento) => {
-    if (Object.values(idsFija).includes(evento.target.id)) return;
+    if ([...Object.values(idsFija), "ajModoContrato", "ajPvpcDesde"].includes(evento.target.id)) return;
     if (!$("formAsesor").checkValidity()) return;
     guardarAjustes();
     document.dispatchEvent(new Event("tarifa-configurada"));

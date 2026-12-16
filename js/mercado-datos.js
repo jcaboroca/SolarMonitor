@@ -32,3 +32,16 @@ export function leerMercado(json, { completo = false } = {}) {
   }
   return new Map([...horas].sort((a, b) => a[0] - b[0]));
 }
+
+// Indicador oficial 1001, Península, EUR/MWh; no sumar peajes ni suplemento de Octopus.
+export function leerPvpc(json) {
+  const precios = new Map(), dudosos = new Set();
+  for (const { datetime, value } of json?.included?.find(s => String(s.id) === "1001")?.attributes?.values ?? []) {
+    const t = Date.parse(datetime);
+    if (!Number.isFinite(value) || !Number.isFinite(t) || t % 3600000 || !/(Z|[+-]\d{2}:\d{2})$/.test(datetime)) continue;
+    if (precios.has(t) && precios.get(t) !== value / 1000) dudosos.add(t);
+    precios.set(t, value / 1000);
+  }
+  for (const t of dudosos) precios.delete(t);
+  return new Map([...precios].sort((a,b) => a[0] - b[0]));
+}
