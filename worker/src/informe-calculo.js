@@ -265,6 +265,7 @@ export function costeDia(integrado, tarifa, fecha, mercado = null) {
   if (cob < COBERTURA_COSTE) return sin("No hay datos de compra suficientes ese dia para calcular el coste.");
   const parcial = !coberturaCompleta(cob);
   let euros = 0;
+  let eurosSinImpuestos = 0;
   const periodos = { P1: { kwh: 0, euros: 0 }, P2: { kwh: 0, euros: 0 }, P3: { kwh: 0, euros: 0 } };
   for (const h of integrado.porHora) {
     if (!h.compra) continue;
@@ -273,6 +274,7 @@ export function costeDia(integrado, tarifa, fecha, mercado = null) {
     if (!Number.isFinite(precioHora)) return sin(t.motivo);
     const e = h.compra * conImpuestos(precioHora);
     euros += e;
+    eurosSinImpuestos += h.compra * precioHora;
     periodos[p].kwh += h.compra;
     periodos[p].euros += e;
   }
@@ -288,6 +290,10 @@ export function costeDia(integrado, tarifa, fecha, mercado = null) {
   const r = t.estimado
     ? { estado: "estimado", euros: redondear(euros, 2), periodos, fuentePrecios: tarifa.fuente, aviso: `${faltan}${estimacion} ${nota}` }
     : { estado: "disponible", euros: redondear(euros, 2), periodos, fuentePrecios: tarifa.fuente, aviso: `${faltan}${nota}` };
+  r.eurosSinImpuestos = redondear(eurosSinImpuestos, 2);
+  if (t.tipo === "plana") {
+    r.precioUnitario = { sinImpuestos: t.precios.P1, conImpuestos: conImpuestos(t.precios.P1) };
+  }
   if (parcial) {
     r.parcial = true;
     r.cobertura = cob;
